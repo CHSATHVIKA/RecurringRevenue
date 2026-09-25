@@ -32,15 +32,19 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserResponse registerUser(UserRequest userRequest) {
 
+        if (userRepository.findByEmail(userRequest.getEmail()).isPresent()) {
+            throw new RuntimeException("Email already registered");
+        }
+
+        if (userRepository.findByContact(userRequest.getContact()).isPresent()) {
+            throw new RuntimeException("Contact number already registered");
+        }
+
         User user = new User();
 
         user.setName(userRequest.getName());
         user.setEmail(userRequest.getEmail());
-
-        user.setPassword(
-                passwordEncoder.encode(userRequest.getPassword())
-        );
-
+        user.setPassword(passwordEncoder.encode(userRequest.getPassword()));
         user.setContact(userRequest.getContact());
         user.setRole(userRequest.getRole());
 
