@@ -1,18 +1,24 @@
 package com.klef.sdp.service;
 
-import com.klef.sdp.entity.User;
-
 import java.util.List;
 
-public interface UserService {
+import org.springframework.security.core.userdetails.UserDetailsService;
 
-    User registerUser(User user);
+import com.klef.sdp.dto.LoginRequest;
+import com.klef.sdp.dto.UserRequest;
+import com.klef.sdp.dto.UserResponse;
 
-    User getUserById(Long id);
+public interface UserService extends UserDetailsService {
 
-    List<User> getAllUsers();
+    UserResponse registerUser(UserRequest userRequest);
 
-    User updateUser(Long id, User user);
+    UserResponse getUserById(Long id);
+
+    List<UserResponse> getAllUsers();
+
+    UserResponse updateUser(Long id, UserRequest userRequest);
 
     void deleteUser(Long id);
+
+    UserResponse loginUser(LoginRequest loginRequest);
 }

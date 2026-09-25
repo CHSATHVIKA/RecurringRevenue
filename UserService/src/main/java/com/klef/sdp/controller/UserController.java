@@ -1,7 +1,11 @@
 package com.klef.sdp.controller;
 
-import com.klef.sdp.entity.User;
+import com.klef.sdp.dto.LoginRequest;
+import com.klef.sdp.dto.UserRequest;
+import com.klef.sdp.dto.UserResponse;
 import com.klef.sdp.service.UserService;
+
+import jakarta.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -12,54 +16,75 @@ import java.util.List;
 @RestController
 @RequestMapping("/user")
 public class UserController {
-	 @GetMapping
-	    public String userService() {
-	        return "User Service Project";
-	    }
 
     @Autowired
     private UserService userService;
 
-    @PostMapping("/register")
-    public ResponseEntity<User> registerUser(@RequestBody User user) {
-        return ResponseEntity.ok(userService.registerUser(user));
+
+    @GetMapping
+    public String userService() {
+        return "User Service Project";
     }
+
+
+    @PostMapping("/register")
+    public ResponseEntity<UserResponse> registerUser(
+            @Valid @RequestBody UserRequest userRequest) {
+
+        return ResponseEntity.ok(
+                userService.registerUser(userRequest)
+        );
+    }
+
+
+    @PostMapping("/login")
+    public ResponseEntity<UserResponse> loginUser(
+            @Valid @RequestBody LoginRequest loginRequest) {
+
+        return ResponseEntity.ok(
+                userService.loginUser(loginRequest)
+        );
+    }
+
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
-        User user = userService.getUserById(id);
+    public ResponseEntity<UserResponse> getUserById(
+            @PathVariable Long id) {
 
-        if (user == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(user);
+        return ResponseEntity.ok(
+                userService.getUserById(id)
+        );
     }
+
 
     @GetMapping("/all")
-    public ResponseEntity<List<User>> getAllUsers() {
-        return ResponseEntity.ok(userService.getAllUsers());
+    public ResponseEntity<List<UserResponse>> getAllUsers() {
+
+        return ResponseEntity.ok(
+                userService.getAllUsers()
+        );
     }
+
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> updateUser(
+    public ResponseEntity<UserResponse> updateUser(
             @PathVariable Long id,
-            @RequestBody User user) {
+            @Valid @RequestBody UserRequest userRequest) {
 
-        User updatedUser = userService.updateUser(id, user);
-
-        if (updatedUser == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(updatedUser);
+        return ResponseEntity.ok(
+                userService.updateUser(id, userRequest)
+        );
     }
 
+
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteUser(@PathVariable Long id) {
+    public ResponseEntity<String> deleteUser(
+            @PathVariable Long id) {
 
         userService.deleteUser(id);
 
-        return ResponseEntity.ok("User deleted successfully");
+        return ResponseEntity.ok(
+                "User deleted successfully"
+        );
     }
 }
