@@ -36,7 +36,7 @@ public class JwtFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
 
         boolean isPublicEndpoint =
-                path.equals("/user/")
+                path.equals("/user")
                 || path.equals("/user/test")
                 || path.equals("/user/login")
                 || path.equals("/user/register")
