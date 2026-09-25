@@ -1,163 +1,71 @@
 package com.klef.sdp.security;
 
-import java.io.IOException;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
-import org.springframework.stereotype.Component;
-import org.springframework.web.filter.OncePerRequestFilter;
-
-import com.klef.sdp.service.UserService;
-
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.Collections;
 
 @Component
 public class JwtFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private JwtUtil jwtUtil;
+    private final JwtUtil jwtUtil;
 
-    @Autowired
-    private UserService service;
+    public JwtFilter(JwtUtil jwtUtil) {
+        this.jwtUtil = jwtUtil;
+    }
 
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,
-            FilterChain chain)
+            FilterChain filterChain)
             throws ServletException, IOException {
 
-        String path = request.getServletPath();
+        String authorizationHeader =
+                request.getHeader("Authorization");
 
-        boolean isPublicEndpoint =
-                path.equals("/user/")
-                || path.equals("/user/test")
-                || path.equals("/user/login")
-                || path.equals("/user/register")
-                || path.startsWith("/swagger-ui")
-                || path.startsWith("/v3/api-docs");
+        if (authorizationHeader != null && !authorizationHeader.isBlank()) {
 
-        // Public endpoints
-        if (isPublicEndpoint) {
-            chain.doFilter(request, response);
-            return;
-        }
-
-        // Read Authorization header
-        String header = request.getHeader("Authorization");
-
-        System.out.println("Authorization Header = " + header);
-
-        // Check Bearer token
-        if (header == null || !header.startsWith("Bearer ")) {
-
-            sendErrorResponse(
-                    response,
-                    401,
-                    "Authorization header is missing or invalid"
-            );
-
-            return;
-        }
-
-        String token = header.substring(7).trim();
-
-        try {
-
-            // Extract username/email from token
-            String username = jwtUtil.extractUsername(token);
-
-            System.out.println(
-                    "Username from JWT = " + username
-            );
-
-            // Check whether authentication already exists
-            if (SecurityContextHolder
-                    .getContext()
-                    .getAuthentication() == null) {
-
-                // Load user from database
-                UserDetails userDetails =
-                        service.loadUserByUsername(username);
-
-                // Validate JWT
-                if (userDetails != null
-                        && jwtUtil.validateToken(
-                                token,
-                                userDetails)) {
-
-                    // Create authentication object
-                    UsernamePasswordAuthenticationToken
-                            authToken =
-                            new UsernamePasswordAuthenticationToken(
-                                    userDetails,
-                                    null,
-                                    userDetails.getAuthorities()
-                            );
-
-                    // Add request details
-                    authToken.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request)
-                    );
-
-                    // Store authentication
-                    SecurityContextHolder
-                            .getContext()
-                            .setAuthentication(authToken);
-
-                    System.out.println(
-                            "JWT validation successful"
-                    );
-
-                } else {
-
-                    sendErrorResponse(
-                            response,
-                            401,
-                            "Invalid or expired token"
-                    );
-
-                    return;
-                }
+            String token = authorizationHeader.trim();
+            while (token.regionMatches(true, 0, "Bearer ", 0, 7)) {
+                token = token.substring(7).trim();
             }
 
-        } catch (Exception e) {
+            if (!token.isEmpty()) {
+                try {
+                    if (jwtUtil.validateToken(token)) {
+                        String email = jwtUtil.extractEmail(token);
 
-            sendErrorResponse(
-                    response,
-                    401,
-                    "Invalid token"
-            );
+                        UsernamePasswordAuthenticationToken authentication =
+                                new UsernamePasswordAuthenticationToken(
+                                        email,
+                                        null,
+                                        Collections.emptyList()
+                                );
 
-            return;
+                        authentication.setDetails(
+                                new WebAuthenticationDetailsSource()
+                                        .buildDetails(request)
+                        );
+
+                        SecurityContextHolder
+                                .getContext()
+                                .setAuthentication(authentication);
+                    }
+                } catch (Exception ignored) {
+                    // Invalid JWT will simply result in an unauthenticated request.
+                }
+            }
         }
 
-        // Continue request
-        chain.doFilter(request, response);
-    }
-
-    private void sendErrorResponse(
-            HttpServletResponse response,
-            int status,
-            String message)
-            throws IOException {
-
-        response.setStatus(status);
-        response.setContentType("application/json");
-        response.setCharacterEncoding("UTF-8");
-
-        String jsonResponse =
-                "{\"error\":\"Unauthorized\",\"message\":\""
-                + message
-                + "\"}";
-
-        response.getWriter().write(jsonResponse);
+        filterChain.doFilter(request, response);
     }
 }

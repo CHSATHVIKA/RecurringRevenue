@@ -1,84 +1,82 @@
 package com.klef.sdp.security;
 
-import java.security.Key;
-import java.util.Date;
-import java.util.UUID;
-
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.stereotype.Component;
-
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
 
 @Component
 public class JwtUtil {
 
-    @Value("${jwt.secret}")
-    private String SECRET;
+    private final SecretKey secretKey;
 
-    @Value("${jwt.expiration}")
-    private long expiration;
+    private final long expiration;
 
-    // Generate JWT
-    public String generateToken(UserDetails userDetails) {
+    public JwtUtil(
+            @Value("${jwt.secret}") String secret,
+            @Value("${jwt.expiration}") long expiration) {
 
-        String role = userDetails.getAuthorities()
-                .iterator()
-                .next()
-                .getAuthority();
+        this.secretKey = Keys.hmacShaKeyFor(
+                secret.getBytes(StandardCharsets.UTF_8)
+        );
+
+        this.expiration = expiration;
+    }
+
+    public String generateToken(String email) {
+
+        Date now = new Date();
+
+        Date expiryDate = new Date(
+                now.getTime() + expiration
+        );
 
         return Jwts.builder()
-                .setSubject(userDetails.getUsername())
-                .claim("role", role)
-                .setIssuedAt(new Date())
-                .setExpiration(
-                        new Date(System.currentTimeMillis() + expiration)
-                )
-                .setId(UUID.randomUUID().toString())
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .setSubject(email)
+                .setIssuedAt(now)
+                .setExpiration(expiryDate)
+                .signWith(secretKey, SignatureAlgorithm.HS256)
                 .compact();
     }
 
-    // Extract username/email
-    public String extractUsername(String token) {
+    public String extractEmail(String token) {
+
         return getClaims(token).getSubject();
     }
 
-    // Validate JWT
-    public boolean validateToken(
-            String token,
-            UserDetails userDetails) {
+    public boolean validateToken(String token) {
 
-        String username = extractUsername(token);
+        try {
 
-        return username.equals(userDetails.getUsername())
-                && !isTokenExpired(token);
+            Claims claims = getClaims(token);
+
+            return claims.getExpiration()
+                    .after(new Date());
+
+        } catch (io.jsonwebtoken.ExpiredJwtException e) {
+            System.err.println("UserService JWT Token Expired: " + e.getMessage());
+            return false;
+        } catch (io.jsonwebtoken.security.SignatureException | io.jsonwebtoken.MalformedJwtException e) {
+            System.err.println("UserService JWT Token Invalid/Malformed: " + e.getMessage());
+            return false;
+        } catch (Exception e) {
+            System.err.println("UserService JWT Validation Error: " + e.getMessage());
+            return false;
+        }
     }
 
-    // Check expiration
-    private boolean isTokenExpired(String token) {
-        return getClaims(token)
-                .getExpiration()
-                .before(new Date());
-    }
-
-    // Extract claims
     private Claims getClaims(String token) {
+
         return Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())
-                .setAllowedClockSkewSeconds(30)
+                .setSigningKey(secretKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
-    }
-
-    // Create signing key
-    private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(
-                SECRET.getBytes()
-        );
     }
 }

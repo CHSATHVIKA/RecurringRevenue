@@ -1,6 +1,5 @@
 package com.klef.sdp.service;
 
-import com.klef.sdp.dto.LoginRequest;
 import com.klef.sdp.dto.UserRequest;
 import com.klef.sdp.dto.UserResponse;
 import com.klef.sdp.entity.User;
@@ -8,9 +7,6 @@ import com.klef.sdp.exceptions.ResourceNotFoundException;
 import com.klef.sdp.exceptions.UnauthorizedException;
 import com.klef.sdp.repository.UserRepository;
 import com.klef.sdp.security.JwtUtil;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -19,53 +15,65 @@ import java.util.List;
 @Service
 public class UserServiceImpl implements UserService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    public UserServiceImpl(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            JwtUtil jwtUtil) {
 
-    @Autowired
-    private JwtUtil jwtUtil;
-
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil = jwtUtil;
+    }
 
     @Override
-    public UserResponse registerUser(UserRequest userRequest) {
+    public UserResponse registerUser(UserRequest request) {
 
-        if (userRepository.findByEmail(userRequest.getEmail()).isPresent()) {
-            throw new RuntimeException("Email already registered");
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new IllegalArgumentException("Email already registered");
         }
 
-        if (userRepository.findByContact(userRequest.getContact()).isPresent()) {
-            throw new RuntimeException("Contact number already registered");
+        if (request.getContact() != null && userRepository.findByContact(request.getContact()).isPresent()) {
+            throw new IllegalArgumentException("Contact number already registered");
         }
 
         User user = new User();
-
-        user.setName(userRequest.getName());
-        user.setEmail(userRequest.getEmail());
-        user.setPassword(passwordEncoder.encode(userRequest.getPassword()));
-        user.setContact(userRequest.getContact());
-        user.setRole(userRequest.getRole());
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setContact(request.getContact());
 
         User savedUser = userRepository.save(user);
 
         return convertToResponse(savedUser);
     }
 
+    @Override
+    public String login(String email, String password) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new UnauthorizedException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new UnauthorizedException("Invalid email or password");
+        }
+
+        return jwtUtil.generateToken(user.getEmail());
+    }
 
     @Override
     public UserResponse getUserById(Long id) {
 
         User user = userRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "User not found with id: " + id
-                        ));
+                        new ResourceNotFoundException("User not found with id: " + id));
 
         return convertToResponse(user);
     }
-
 
     @Override
     public List<UserResponse> getAllUsers() {
@@ -76,114 +84,47 @@ public class UserServiceImpl implements UserService {
                 .toList();
     }
 
-
     @Override
-    public UserResponse updateUser(
-            Long id,
-            UserRequest userRequest) {
+    public UserResponse updateUser(Long id, UserRequest request) {
 
-        User existingUser = userRepository.findById(id)
+        User user = userRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "User not found with id: " + id
-                        ));
+                        new ResourceNotFoundException("User not found with id: " + id));
 
-        existingUser.setName(userRequest.getName());
-        existingUser.setEmail(userRequest.getEmail());
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        user.setContact(request.getContact());
 
-        if (userRequest.getPassword() != null
-                && !userRequest.getPassword().isBlank()) {
+        if (request.getPassword() != null &&
+                !request.getPassword().isBlank()) {
 
-            existingUser.setPassword(
-                    passwordEncoder.encode(
-                            userRequest.getPassword()
-                    )
+            user.setPassword(
+                    passwordEncoder.encode(request.getPassword())
             );
         }
 
-        existingUser.setContact(userRequest.getContact());
-        existingUser.setRole(userRequest.getRole());
-
-        User updatedUser = userRepository.save(existingUser);
+        User updatedUser = userRepository.save(user);
 
         return convertToResponse(updatedUser);
     }
-
 
     @Override
     public void deleteUser(Long id) {
 
         User user = userRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "User not found with id: " + id
-                        ));
+                        new ResourceNotFoundException("User not found with id: " + id));
 
         userRepository.delete(user);
     }
 
-
-    @Override
-    public UserDetails loadUserByUsername(String username) {
-
-        User user = userRepository.findByEmail(username)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "User not found with email: " + username
-                        ));
-
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
-                .password(user.getPassword())
-                .roles(user.getRole())
-                .build();
-    }
-
-
-    @Override
-    public UserResponse loginUser(LoginRequest loginRequest) {
-
-        User user = userRepository.findByEmail(
-                loginRequest.getEmail()
-        ).orElseThrow(() ->
-                new ResourceNotFoundException(
-                        "User not found with email: "
-                        + loginRequest.getEmail()
-                ));
-
-        if (!passwordEncoder.matches(
-                loginRequest.getPassword(),
-                user.getPassword())) {
-
-            throw new UnauthorizedException(
-                    "Invalid email or password"
-            );
-        }
-
-        UserDetails userDetails =
-                loadUserByUsername(loginRequest.getEmail());
-
-        String token = jwtUtil.generateToken(userDetails);
-
-        return UserResponse.builder()
-                .id(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .contact(user.getContact())
-                .role(user.getRole())
-                .token(token)
-                .build();
-    }
-
-
     private UserResponse convertToResponse(User user) {
 
-        return UserResponse.builder()
-                .id(user.getId())
-                .name(user.getName())
-                .email(user.getEmail())
-                .contact(user.getContact())
-                .role(user.getRole())
-                .build();
+        return new UserResponse(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getContact()
+        );
     }
 }

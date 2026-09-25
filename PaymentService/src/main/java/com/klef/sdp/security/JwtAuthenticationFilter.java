@@ -31,21 +31,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			FilterChain filterChain) throws ServletException, IOException {
 
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-		if (header != null && header.startsWith("Bearer ")) {
-			String token = header.substring(7);
-			try {
-				if (jwtService.isTokenValid(token)
-						&& SecurityContextHolder.getContext().getAuthentication() == null) {
-					String username = jwtService.extractUsername(token);
-					UsernamePasswordAuthenticationToken authentication =
-							new UsernamePasswordAuthenticationToken(
-									username,
-									null,
-									List.of(new SimpleGrantedAuthority("ROLE_USER")));
-					SecurityContextHolder.getContext().setAuthentication(authentication);
+		if (header != null && !header.isBlank()) {
+			String token = header.trim();
+			while (token.regionMatches(true, 0, "Bearer ", 0, 7)) {
+				token = token.substring(7).trim();
+			}
+
+			if (!token.isEmpty()) {
+				try {
+					if (jwtService.isTokenValid(token)
+							&& SecurityContextHolder.getContext().getAuthentication() == null) {
+						String username = jwtService.extractUsername(token);
+						UsernamePasswordAuthenticationToken authentication =
+								new UsernamePasswordAuthenticationToken(
+										username,
+										null,
+										List.of(new SimpleGrantedAuthority("ROLE_USER")));
+						SecurityContextHolder.getContext().setAuthentication(authentication);
+					}
+				} catch (JwtException | IllegalArgumentException ignored) {
+					SecurityContextHolder.clearContext();
 				}
-			} catch (JwtException | IllegalArgumentException ignored) {
-				SecurityContextHolder.clearContext();
 			}
 		}
 		filterChain.doFilter(request, response);
