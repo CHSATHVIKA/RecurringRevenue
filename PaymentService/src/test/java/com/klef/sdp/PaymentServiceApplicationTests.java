@@ -61,8 +61,8 @@ class PaymentServiceApplicationTests {
 
 		UserRequest user = new UserRequest();
 		user.setUserId(5L);
+		user.setName("Demo User");
 		user.setEmail("demo@example.com");
-		user.setStatus("ACTIVE");
 		when(userClient.getUser(5L)).thenReturn(user);
 
 		String token = testToken("testuser");

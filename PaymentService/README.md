@@ -29,7 +29,13 @@ Payment microservice for the RecurringRevenue platform. It stores mock payments 
 
 `paymentMode`: `SUCCESS` → 201; `FORCE_FAILURE` → 400 (row still saved as `FAILED`).
 
-JWT comes from User Service. `app.jwt.secret` must match. Payment Service only validates.
+JWT comes from User Service. `app.jwt.secret` must match User Service `jwt.secret`. Payment Service only validates.
+
+Feign paths used by Payment Service:
+
+- User: `GET /user/{userId}`
+- Subscription: `GET /subscription/{subscriptionId}`
+
 
 ### Backup if User Service JWT is unavailable
 
