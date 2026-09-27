@@ -53,7 +53,11 @@ public class PaymentServiceImpl implements PaymentService {
 				.build();
 
 		Payment saved = paymentRepository.save(payment);
-		notifySubscriptionOutcome(saved.getSubscriptionId(), paymentStatus);
+
+		// Use existing Subscription cancel API only on failure (no Subscription code changes needed)
+		if (forcedFailure) {
+			cancelSubscription(saved.getSubscriptionId());
+		}
 
 		PaymentResponse response = toResponse(saved);
 
@@ -114,13 +118,13 @@ public class PaymentServiceImpl implements PaymentService {
 		}
 	}
 
-	private void notifySubscriptionOutcome(Long subscriptionId, String paymentStatus) {
+	private void cancelSubscription(Long subscriptionId) {
 		try {
-			subscriptionClient.applyPaymentOutcome(subscriptionId, paymentStatus);
+			subscriptionClient.cancelSubscription(subscriptionId);
 		} catch (Exception ex) {
 			throw new ResourceValidationException(
-					"Could not update subscription " + subscriptionId
-							+ " after payment. Subscription-Service may be unavailable.");
+					"Could not cancel subscription " + subscriptionId
+							+ ". Subscription-Service may be unavailable.");
 		}
 	}
 

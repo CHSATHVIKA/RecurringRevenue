@@ -22,8 +22,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -58,8 +58,6 @@ class PaymentServiceApplicationTests {
 	void successModeCreatesPaymentAndCanBeReadBack() throws Exception {
 		stubExistingUser(5L);
 		stubExistingSubscription(10L, "ACTIVE");
-		when(subscriptionClient.applyPaymentOutcome(eq(10L), eq("SUCCESS")))
-				.thenReturn(subscription(10L, "ACTIVE"));
 
 		String token = testToken("testuser");
 
@@ -85,7 +83,7 @@ class PaymentServiceApplicationTests {
 
 		verify(userClient).getUser(5L);
 		verify(subscriptionClient).getSubscription(10L);
-		verify(subscriptionClient).applyPaymentOutcome(10L, "SUCCESS");
+		verify(subscriptionClient, never()).cancelSubscription(anyLong());
 
 		Number paymentId = objectMapper.readTree(created.getResponse().getContentAsString()).get("paymentId").numberValue();
 
@@ -107,8 +105,7 @@ class PaymentServiceApplicationTests {
 	void forceFailureIsSavedCancelsSubscriptionAndReturns400() throws Exception {
 		stubExistingUser(8L);
 		stubExistingSubscription(20L, "ACTIVE");
-		when(subscriptionClient.applyPaymentOutcome(eq(20L), eq("FAILED")))
-				.thenReturn(subscription(20L, "CANCELLED"));
+		when(subscriptionClient.cancelSubscription(eq(20L))).thenReturn("Subscription cancelled successfully");
 		String token = testToken("testuser");
 
 		mockMvc.perform(post("/api/payments")
@@ -128,7 +125,7 @@ class PaymentServiceApplicationTests {
 				.andExpect(jsonPath("$.payment.status").value("FAILED"))
 				.andExpect(jsonPath("$.payment.transactionReference").exists());
 
-		verify(subscriptionClient).applyPaymentOutcome(20L, "FAILED");
+		verify(subscriptionClient).cancelSubscription(20L);
 
 		mockMvc.perform(get("/api/payments/user/8").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())

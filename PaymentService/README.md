@@ -31,11 +31,11 @@ Payment microservice for the RecurringRevenue platform. It stores mock payments 
 
 JWT comes from User Service. `app.jwt.secret` must match User Service `jwt.secret`. Payment Service only validates.
 
-Feign paths used by Payment Service:
+Feign paths used by Payment Service (existing peer APIs only):
 
 - User: `GET /user/{userId}` (must exist before payment is saved)
 - Subscription: `GET /subscription/{subscriptionId}` (must exist before payment is saved)
-- Subscription: `PUT /subscription/{subscriptionId}/payment-outcome/{SUCCESS|FAILED}` (ACTIVE / CANCELLED)
+- Subscription: `PUT /subscription/{subscriptionId}/cancel` (on FORCE_FAILURE only)
 
 If user or subscription is missing (or peer is down), Payment returns 404 and does **not** save a payment.
 

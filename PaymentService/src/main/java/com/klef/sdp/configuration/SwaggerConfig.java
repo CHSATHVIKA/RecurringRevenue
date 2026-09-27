@@ -31,6 +31,6 @@ public class SwaggerConfig {
 						.description("Process mock payments for RecurringFlex subscriptions. "
 								+ "Get a JWT from User Service, then click Authorize and paste the token. "
 								+ "Before saving, Payment verifies user and subscription exist. "
-								+ "Then SUCCESS → subscription ACTIVE, FORCE_FAILURE → CANCELLED."));
+								+ "FORCE_FAILURE also calls Subscription cancel API."));
 	}
 }

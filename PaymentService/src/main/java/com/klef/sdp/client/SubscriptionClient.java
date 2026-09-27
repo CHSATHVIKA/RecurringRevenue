@@ -17,8 +17,7 @@ public interface SubscriptionClient {
 	@GetMapping("/subscription/{subscriptionId}")
 	SubscriptionRequest getSubscription(@PathVariable("subscriptionId") Long subscriptionId);
 
-	@PutMapping("/subscription/{subscriptionId}/payment-outcome/{outcome}")
-	SubscriptionRequest applyPaymentOutcome(
-			@PathVariable("subscriptionId") Long subscriptionId,
-			@PathVariable("outcome") String outcome);
+	/** Existing Subscription API — marks subscription CANCELLED. */
+	@PutMapping("/subscription/{subscriptionId}/cancel")
+	String cancelSubscription(@PathVariable("subscriptionId") Long subscriptionId);
 }
