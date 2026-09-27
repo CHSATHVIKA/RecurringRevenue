@@ -10,6 +10,7 @@ import com.klef.sdp.dto.UserRequest;
 import com.klef.sdp.entity.Payment;
 import com.klef.sdp.exception.PaymentNotFoundException;
 import com.klef.sdp.exception.PaymentProcessingException;
+import com.klef.sdp.exception.ResourceValidationException;
 import com.klef.sdp.repository.PaymentRepository;
 import org.springframework.stereotype.Service;
 
@@ -19,11 +20,6 @@ import java.util.UUID;
 
 @Service
 public class PaymentServiceImpl implements PaymentService {
-
-	static final String SUBSCRIPTION_SKIPPED =
-			"Subscription check skipped because Subscription-Service is not available";
-	static final String USER_SKIPPED =
-			"User check skipped because User-Service is not available";
 
 	private final PaymentRepository paymentRepository;
 	private final SubscriptionClient subscriptionClient;
@@ -40,28 +36,26 @@ public class PaymentServiceImpl implements PaymentService {
 
 	@Override
 	public PaymentResponse processPayment(PaymentRequest request) {
+		requireUserExists(request.getUserId());
+		requireSubscriptionExists(request.getSubscriptionId());
+
 		boolean forcedFailure = request.getPaymentMode() == PaymentMode.FORCE_FAILURE;
+		String paymentStatus = forcedFailure ? "FAILED" : "SUCCESS";
 
 		Payment payment = Payment.builder()
 				.userId(request.getUserId())
 				.subscriptionId(request.getSubscriptionId())
 				.amount(request.getAmount())
 				.currency(request.getCurrency().toUpperCase())
-				.status(forcedFailure ? "FAILED" : "SUCCESS")
+				.status(paymentStatus)
 				.transactionReference("TXN-" + UUID.randomUUID())
 				.paymentDate(LocalDateTime.now())
 				.build();
 
 		Payment saved = paymentRepository.save(payment);
+		notifySubscriptionOutcome(saved.getSubscriptionId(), paymentStatus);
 
-		String subscriptionNote = null;
-		String userNote = null;
-		if (!forcedFailure) {
-			subscriptionNote = lookupSubscription(saved.getSubscriptionId());
-			userNote = lookupUser(saved.getUserId());
-		}
-
-		PaymentResponse response = toResponse(saved, subscriptionNote, userNote);
+		PaymentResponse response = toResponse(saved);
 
 		if (forcedFailure) {
 			throw new PaymentProcessingException(
@@ -75,51 +69,62 @@ public class PaymentServiceImpl implements PaymentService {
 	public PaymentResponse getPaymentById(Long paymentId) {
 		Payment payment = paymentRepository.findById(paymentId)
 				.orElseThrow(() -> new PaymentNotFoundException("Payment not found with id: " + paymentId));
-		return toResponse(payment, null, null);
+		return toResponse(payment);
 	}
 
 	@Override
 	public List<PaymentResponse> getPaymentsByUserId(Long userId) {
 		return paymentRepository.findByUserId(userId).stream()
-				.map(payment -> toResponse(payment, null, null))
+				.map(this::toResponse)
 				.toList();
 	}
 
 	@Override
 	public List<PaymentResponse> getPaymentsBySubscriptionId(Long subscriptionId) {
 		return paymentRepository.findBySubscriptionId(subscriptionId).stream()
-				.map(payment -> toResponse(payment, null, null))
+				.map(this::toResponse)
 				.toList();
 	}
 
-	private String lookupSubscription(Long subscriptionId) {
-		try {
-			SubscriptionRequest view = subscriptionClient.getSubscription(subscriptionId);
-			if (view == null || view.getSubscriptionId() == null) {
-				return SUBSCRIPTION_SKIPPED;
-			}
-			return "Subscription " + view.getSubscriptionId() + " confirmed with status "
-					+ (view.getStatus() == null ? "UNKNOWN" : view.getStatus());
-		} catch (Exception ex) {
-			return SUBSCRIPTION_SKIPPED;
-		}
-	}
-
-	private String lookupUser(Long userId) {
+	private void requireUserExists(Long userId) {
 		try {
 			UserRequest user = userClient.getUser(userId);
 			if (user == null || user.getUserId() == null) {
-				return USER_SKIPPED;
+				throw new ResourceValidationException("User not found with id: " + userId);
 			}
-			String detail = user.getEmail() != null ? user.getEmail()
-					: (user.getStatus() == null ? "UNKNOWN" : user.getStatus());
-			return "User " + user.getUserId() + " confirmed (" + detail + ")";
+		} catch (ResourceValidationException ex) {
+			throw ex;
 		} catch (Exception ex) {
-			return USER_SKIPPED;
+			throw new ResourceValidationException(
+					"User not found or User-Service unavailable for id: " + userId);
 		}
 	}
 
-	private PaymentResponse toResponse(Payment payment, String subscriptionNote, String userNote) {
+	private void requireSubscriptionExists(Long subscriptionId) {
+		try {
+			SubscriptionRequest subscription = subscriptionClient.getSubscription(subscriptionId);
+			if (subscription == null || subscription.getSubscriptionId() == null) {
+				throw new ResourceValidationException("Subscription not found with id: " + subscriptionId);
+			}
+		} catch (ResourceValidationException ex) {
+			throw ex;
+		} catch (Exception ex) {
+			throw new ResourceValidationException(
+					"Subscription not found or Subscription-Service unavailable for id: " + subscriptionId);
+		}
+	}
+
+	private void notifySubscriptionOutcome(Long subscriptionId, String paymentStatus) {
+		try {
+			subscriptionClient.applyPaymentOutcome(subscriptionId, paymentStatus);
+		} catch (Exception ex) {
+			throw new ResourceValidationException(
+					"Could not update subscription " + subscriptionId
+							+ " after payment. Subscription-Service may be unavailable.");
+		}
+	}
+
+	private PaymentResponse toResponse(Payment payment) {
 		return PaymentResponse.builder()
 				.paymentId(payment.getPaymentId())
 				.userId(payment.getUserId())
@@ -129,8 +134,6 @@ public class PaymentServiceImpl implements PaymentService {
 				.status(payment.getStatus())
 				.transactionReference(payment.getTransactionReference())
 				.paymentDate(payment.getPaymentDate())
-				.subscriptionNote(subscriptionNote)
-				.userNote(userNote)
 				.build();
 	}
 }

@@ -33,47 +33,11 @@ JWT comes from User Service. `app.jwt.secret` must match User Service `jwt.secre
 
 Feign paths used by Payment Service:
 
-- User: `GET /user/{userId}`
-- Subscription: `GET /subscription/{subscriptionId}`
+- User: `GET /user/{userId}` (must exist before payment is saved)
+- Subscription: `GET /subscription/{subscriptionId}` (must exist before payment is saved)
+- Subscription: `PUT /subscription/{subscriptionId}/payment-outcome/{SUCCESS|FAILED}` (ACTIVE / CANCELLED)
 
-
-### Backup if User Service JWT is unavailable
-
-In `SecurityConfig`, temporarily change `/api/payments/**` from `.authenticated()` to `.permitAll()`, demo, then change back.
-
-## OpenFeign contracts (for teammates)
-
-After a `SUCCESS` payment, Payment Service calls:
-
-### Subscription-Service
-
-```text
-@FeignClient(name = "Subscription-Service")
-GET /api/subscriptions/{subscriptionId}
-```
-
-Expected JSON fields:
-
-```json
-{ "subscriptionId": 10, "userId": 5, "status": "ACTIVE" }
-```
-
-Register in Eureka as `Subscription-Service` (same as `eureka.instance.appname` / `spring.application.name` style used by the team).
-
-### User-Service
-
-```text
-@FeignClient(name = "User-Service")
-GET /api/users/{userId}
-```
-
-Expected JSON fields:
-
-```json
-{ "userId": 5, "email": "demo@example.com", "status": "ACTIVE" }
-```
-
-If either service is down or empty, the payment is still saved. Response fields `subscriptionNote` / `userNote` say the check was skipped.
+If user or subscription is missing (or peer is down), Payment returns 404 and does **not** save a payment.
 
 ## Eureka / Gateway
 

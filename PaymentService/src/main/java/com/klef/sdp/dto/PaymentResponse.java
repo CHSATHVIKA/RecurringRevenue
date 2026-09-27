@@ -18,6 +18,4 @@ public class PaymentResponse {
 	private String status;
 	private String transactionReference;
 	private LocalDateTime paymentDate;
-	private String subscriptionNote;
-	private String userNote;
 }

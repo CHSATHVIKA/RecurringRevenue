@@ -19,6 +19,13 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
 	}
 
+	@ExceptionHandler(ResourceValidationException.class)
+	public ResponseEntity<Map<String, Object>> handleValidationPeer(ResourceValidationException ex) {
+		Map<String, Object> body = new HashMap<>();
+		body.put("message", ex.getMessage());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+	}
+
 	@ExceptionHandler(PaymentProcessingException.class)
 	public ResponseEntity<Map<String, Object>> handleForcedFailure(PaymentProcessingException ex) {
 		Map<String, Object> body = new HashMap<>();

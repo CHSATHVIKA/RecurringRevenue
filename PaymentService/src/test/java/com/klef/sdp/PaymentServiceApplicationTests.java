@@ -22,6 +22,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -53,17 +56,10 @@ class PaymentServiceApplicationTests {
 
 	@Test
 	void successModeCreatesPaymentAndCanBeReadBack() throws Exception {
-		SubscriptionRequest view = new SubscriptionRequest();
-		view.setSubscriptionId(10L);
-		view.setUserId(5L);
-		view.setStatus("ACTIVE");
-		when(subscriptionClient.getSubscription(10L)).thenReturn(view);
-
-		UserRequest user = new UserRequest();
-		user.setUserId(5L);
-		user.setName("Demo User");
-		user.setEmail("demo@example.com");
-		when(userClient.getUser(5L)).thenReturn(user);
+		stubExistingUser(5L);
+		stubExistingSubscription(10L, "ACTIVE");
+		when(subscriptionClient.applyPaymentOutcome(eq(10L), eq("SUCCESS")))
+				.thenReturn(subscription(10L, "ACTIVE"));
 
 		String token = testToken("testuser");
 
@@ -83,9 +79,13 @@ class PaymentServiceApplicationTests {
 				.andExpect(jsonPath("$.status").value("SUCCESS"))
 				.andExpect(jsonPath("$.currency").value("USD"))
 				.andExpect(jsonPath("$.transactionReference").exists())
-				.andExpect(jsonPath("$.subscriptionNote").value("Subscription 10 confirmed with status ACTIVE"))
-				.andExpect(jsonPath("$.userNote").value("User 5 confirmed (demo@example.com)"))
+				.andExpect(jsonPath("$.subscriptionNote").doesNotExist())
+				.andExpect(jsonPath("$.userNote").doesNotExist())
 				.andReturn();
+
+		verify(userClient).getUser(5L);
+		verify(subscriptionClient).getSubscription(10L);
+		verify(subscriptionClient).applyPaymentOutcome(10L, "SUCCESS");
 
 		Number paymentId = objectMapper.readTree(created.getResponse().getContentAsString()).get("paymentId").numberValue();
 
@@ -104,9 +104,11 @@ class PaymentServiceApplicationTests {
 	}
 
 	@Test
-	void forceFailureIsSavedAndReturns400() throws Exception {
-		when(subscriptionClient.getSubscription(anyLong())).thenThrow(new RuntimeException("down"));
-		when(userClient.getUser(anyLong())).thenThrow(new RuntimeException("down"));
+	void forceFailureIsSavedCancelsSubscriptionAndReturns400() throws Exception {
+		stubExistingUser(8L);
+		stubExistingSubscription(20L, "ACTIVE");
+		when(subscriptionClient.applyPaymentOutcome(eq(20L), eq("FAILED")))
+				.thenReturn(subscription(20L, "CANCELLED"));
 		String token = testToken("testuser");
 
 		mockMvc.perform(post("/api/payments")
@@ -126,9 +128,56 @@ class PaymentServiceApplicationTests {
 				.andExpect(jsonPath("$.payment.status").value("FAILED"))
 				.andExpect(jsonPath("$.payment.transactionReference").exists());
 
+		verify(subscriptionClient).applyPaymentOutcome(20L, "FAILED");
+
 		mockMvc.perform(get("/api/payments/user/8").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].status").value("FAILED"));
+	}
+
+	@Test
+	void rejectsWhenUserDoesNotExist() throws Exception {
+		when(userClient.getUser(anyLong())).thenThrow(new RuntimeException("not found"));
+		String token = testToken("testuser");
+
+		mockMvc.perform(post("/api/payments")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "userId": 999,
+								  "subscriptionId": 10,
+								  "amount": 5.00,
+								  "currency": "INR",
+								  "paymentMode": "SUCCESS"
+								}
+								"""))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value(
+						"User not found or User-Service unavailable for id: 999"));
+	}
+
+	@Test
+	void rejectsWhenSubscriptionDoesNotExist() throws Exception {
+		stubExistingUser(5L);
+		when(subscriptionClient.getSubscription(anyLong())).thenThrow(new RuntimeException("not found"));
+		String token = testToken("testuser");
+
+		mockMvc.perform(post("/api/payments")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "userId": 5,
+								  "subscriptionId": 999,
+								  "amount": 5.00,
+								  "currency": "INR",
+								  "paymentMode": "SUCCESS"
+								}
+								"""))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.message").value(
+						"Subscription not found or Subscription-Service unavailable for id: 999"));
 	}
 
 	@Test
@@ -152,6 +201,26 @@ class PaymentServiceApplicationTests {
 		String token = testToken("testuser");
 		mockMvc.perform(get("/api/payments/99999").header("Authorization", "Bearer " + token))
 				.andExpect(status().isNotFound());
+	}
+
+	private void stubExistingUser(Long userId) {
+		UserRequest user = new UserRequest();
+		user.setUserId(userId);
+		user.setName("Demo User");
+		user.setEmail("demo@example.com");
+		when(userClient.getUser(userId)).thenReturn(user);
+	}
+
+	private void stubExistingSubscription(Long subscriptionId, String status) {
+		when(subscriptionClient.getSubscription(subscriptionId))
+				.thenReturn(subscription(subscriptionId, status));
+	}
+
+	private SubscriptionRequest subscription(Long id, String status) {
+		SubscriptionRequest view = new SubscriptionRequest();
+		view.setSubscriptionId(id);
+		view.setStatus(status);
+		return view;
 	}
 
 	private String testToken(String username) {
