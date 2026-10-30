@@ -10,8 +10,8 @@ import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -67,7 +67,7 @@ class PaymentServiceApplicationTests {
 
 		String token = testToken("testuser");
 
-		MvcResult created = mockMvc.perform(post("/api/payments")
+		MvcResult created = mockMvc.perform(post("/api/payments/pay")
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -89,7 +89,7 @@ class PaymentServiceApplicationTests {
 
 		Number paymentId = objectMapper.readTree(created.getResponse().getContentAsString()).get("paymentId").numberValue();
 
-		mockMvc.perform(get("/api/payments/" + paymentId).header("Authorization", "Bearer " + token))
+		mockMvc.perform(get("/api/payments/get/" + paymentId).header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.paymentId").value(paymentId))
 				.andExpect(jsonPath("$.status").value("SUCCESS"));
@@ -109,7 +109,7 @@ class PaymentServiceApplicationTests {
 		when(userClient.getUser(anyLong())).thenThrow(new RuntimeException("down"));
 		String token = testToken("testuser");
 
-		mockMvc.perform(post("/api/payments")
+		mockMvc.perform(post("/api/payments/pay")
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -133,7 +133,7 @@ class PaymentServiceApplicationTests {
 
 	@Test
 	void missingTokenIsRejected() throws Exception {
-		mockMvc.perform(post("/api/payments")
+		mockMvc.perform(post("/api/payments/pay")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
 								{
@@ -150,7 +150,7 @@ class PaymentServiceApplicationTests {
 	@Test
 	void unknownPaymentReturns404() throws Exception {
 		String token = testToken("testuser");
-		mockMvc.perform(get("/api/payments/99999").header("Authorization", "Bearer " + token))
+		mockMvc.perform(get("/api/payments/get/99999").header("Authorization", "Bearer " + token))
 				.andExpect(status().isNotFound());
 	}
 

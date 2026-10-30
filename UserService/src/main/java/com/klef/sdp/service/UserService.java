@@ -1,5 +1,6 @@
 package com.klef.sdp.service;
 
+import com.klef.sdp.dto.SubscriptionResponse;
 import com.klef.sdp.dto.UserRequest;
 import com.klef.sdp.dto.UserResponse;
 
@@ -18,4 +19,6 @@ public interface UserService {
     void deleteUser(Long id);
 
     String login(String email, String password);
+
+    List<SubscriptionResponse> getUserSubscriptions(Long id);
 }

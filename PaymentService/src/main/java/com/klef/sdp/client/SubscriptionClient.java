@@ -8,11 +8,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 @FeignClient(
 		name = "Subscription-Service",
-		url = "${subscription.service.url:http://localhost:8002}",
 		configuration = FeignConfig.class
 )
 public interface SubscriptionClient {
 
-	@GetMapping("/subscription/{subscriptionId}")
+	@GetMapping("/subscription/get/{subscriptionId}")
 	SubscriptionRequest getSubscription(@PathVariable("subscriptionId") Long subscriptionId);
 }

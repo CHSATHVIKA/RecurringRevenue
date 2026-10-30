@@ -8,11 +8,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 @FeignClient(
 		name = "User-Service",
-		url = "${user.service.url:http://localhost:8001}",
 		configuration = FeignConfig.class
 )
 public interface UserClient {
 
-	@GetMapping("/user/{userId}")
+	@GetMapping("/user/get/{userId}")
 	UserRequest getUser(@PathVariable("userId") Long userId);
 }

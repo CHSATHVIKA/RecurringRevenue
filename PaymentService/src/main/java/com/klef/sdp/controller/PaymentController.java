@@ -25,12 +25,12 @@ public class PaymentController {
 		this.paymentService = paymentService;
 	}
 
-	@PostMapping
+	@PostMapping("/pay")
 	public ResponseEntity<PaymentResponse> processPayment(@Valid @RequestBody PaymentRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.processPayment(request));
 	}
 
-	@GetMapping("/{paymentId}")
+	@GetMapping("/get/{paymentId}")
 	public ResponseEntity<PaymentResponse> getPaymentById(@PathVariable Long paymentId) {
 		return ResponseEntity.ok(paymentService.getPaymentById(paymentId));
 	}

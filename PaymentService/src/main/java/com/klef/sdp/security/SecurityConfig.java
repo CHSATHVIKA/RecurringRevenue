@@ -27,9 +27,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/info").permitAll()
-						// Default: JWT required. Backup for demos if User Service is unavailable:
-						// change the two lines below from .authenticated() to .permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/payments").authenticated()
+						// JWT required for all payment APIs
+						.requestMatchers(HttpMethod.POST, "/api/payments/pay").authenticated()
 						.requestMatchers("/api/payments/**").authenticated()
 						.anyRequest().permitAll())
 				.exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {

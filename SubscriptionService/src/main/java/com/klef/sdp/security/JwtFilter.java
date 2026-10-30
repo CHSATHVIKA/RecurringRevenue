@@ -49,7 +49,7 @@ public class JwtFilter extends OncePerRequestFilter {
                                 new UsernamePasswordAuthenticationToken(
                                         email,
                                         null,
-                                        Collections.emptyList()
+                                        java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER"))
                                 );
 
                         authentication.setDetails(

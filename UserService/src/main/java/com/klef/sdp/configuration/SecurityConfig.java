@@ -54,6 +54,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/user/register",
                     "/user/login",
+                    "/user/port",
                     "/swagger-ui/**",
                     "/swagger-ui.html",
                     "/v3/api-docs/**"

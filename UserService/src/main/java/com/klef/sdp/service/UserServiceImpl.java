@@ -1,5 +1,7 @@
 package com.klef.sdp.service;
 
+import com.klef.sdp.client.SubscriptionClient;
+import com.klef.sdp.dto.SubscriptionResponse;
 import com.klef.sdp.dto.UserRequest;
 import com.klef.sdp.dto.UserResponse;
 import com.klef.sdp.entity.User;
@@ -18,15 +20,18 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final SubscriptionClient subscriptionClient;
 
     public UserServiceImpl(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtUtil jwtUtil) {
+            JwtUtil jwtUtil,
+            SubscriptionClient subscriptionClient) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.subscriptionClient = subscriptionClient;
     }
 
     @Override
@@ -116,6 +121,16 @@ public class UserServiceImpl implements UserService {
                         new ResourceNotFoundException("User not found with id: " + id));
 
         userRepository.delete(user);
+    }
+
+    @Override
+    public List<SubscriptionResponse> getUserSubscriptions(Long id) {
+
+        // Make sure the user exists first
+        getUserById(id);
+
+        // Call SubscriptionService using Feign
+        return subscriptionClient.getSubscriptionsByUserId(id);
     }
 
     private UserResponse convertToResponse(User user) {

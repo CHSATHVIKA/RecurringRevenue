@@ -20,7 +20,7 @@ public class SubscriptionController {
         this.subscriptionService = subscriptionService;
     }
 
-    @PostMapping
+    @PostMapping("/add")
     public ResponseEntity<SubscriptionResponse> createSubscription(
             @RequestBody SubscriptionRequest request) {
 
@@ -29,7 +29,7 @@ public class SubscriptionController {
                 .body(subscriptionService.createSubscription(request));
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/get/{id}")
     public ResponseEntity<SubscriptionResponse> getSubscription(
             @PathVariable Long id) {
 
@@ -52,7 +52,7 @@ public class SubscriptionController {
                 subscriptionService.getSubscriptionsByUserId(userId));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/update/{id}")
     public ResponseEntity<SubscriptionResponse> updateSubscription(
             @PathVariable Long id,
             @RequestBody SubscriptionRequest request) {
@@ -61,7 +61,7 @@ public class SubscriptionController {
                 subscriptionService.updateSubscription(id, request));
     }
 
-    @PutMapping("/{id}/cancel")
+    @PutMapping("/cancel/{id}")
     public ResponseEntity<String> cancelSubscription(
             @PathVariable Long id) {
 
@@ -71,7 +71,7 @@ public class SubscriptionController {
                 "Subscription cancelled successfully");
     }
 
-    @PutMapping("/{id}/renew")
+    @PutMapping("/renew/{id}")
     public ResponseEntity<SubscriptionResponse> renewSubscription(
             @PathVariable Long id) {
 
