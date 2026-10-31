@@ -22,7 +22,7 @@ public class UserController {
     private UserService userService;
 
     // Public endpoint
-    @GetMapping
+    @GetMapping("/")
     public String userService() {
         return "User Service Project";
     }
