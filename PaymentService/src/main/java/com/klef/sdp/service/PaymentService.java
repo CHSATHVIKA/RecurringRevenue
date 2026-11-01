@@ -11,7 +11,11 @@ public interface PaymentService {
 
 	PaymentResponse getPaymentById(Long paymentId);
 
+	List<PaymentResponse> getAllPayments();
+
 	List<PaymentResponse> getPaymentsByUserId(Long userId);
 
 	List<PaymentResponse> getPaymentsBySubscriptionId(Long subscriptionId);
+
+	List<PaymentResponse> getPaymentsByStatus(String status);
 }

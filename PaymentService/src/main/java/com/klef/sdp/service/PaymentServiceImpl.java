@@ -77,6 +77,13 @@ public class PaymentServiceImpl implements PaymentService {
 	}
 
 	@Override
+	public List<PaymentResponse> getAllPayments() {
+		return paymentRepository.findAll().stream()
+				.map(this::toResponse)
+				.toList();
+	}
+
+	@Override
 	public List<PaymentResponse> getPaymentsByUserId(Long userId) {
 		return paymentRepository.findByUserId(userId).stream()
 				.map(this::toResponse)
@@ -88,6 +95,26 @@ public class PaymentServiceImpl implements PaymentService {
 		return paymentRepository.findBySubscriptionId(subscriptionId).stream()
 				.map(this::toResponse)
 				.toList();
+	}
+
+	@Override
+	public List<PaymentResponse> getPaymentsByStatus(String status) {
+		String normalized = normalizeStatus(status);
+		return paymentRepository.findByStatus(normalized).stream()
+				.map(this::toResponse)
+				.toList();
+	}
+
+	private String normalizeStatus(String status) {
+		if (status == null || status.isBlank()) {
+			throw new IllegalArgumentException("Payment status is required");
+		}
+		String normalized = status.trim().toUpperCase();
+		if (!"SUCCESS".equals(normalized) && !"FAILED".equals(normalized)) {
+			throw new IllegalArgumentException(
+					"Payment status must be SUCCESS or FAILED, got: " + status);
+		}
+		return normalized;
 	}
 
 	private void requireUserExists(Long userId) {

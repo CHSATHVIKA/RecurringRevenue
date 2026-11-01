@@ -10,4 +10,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 	List<Payment> findByUserId(Long userId);
 
 	List<Payment> findBySubscriptionId(Long subscriptionId);
+
+	List<Payment> findByStatus(String status);
 }

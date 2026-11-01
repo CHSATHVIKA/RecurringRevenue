@@ -23,11 +23,15 @@ Payment microservice for the RecurringRevenue platform. It stores mock payments 
 | Method | Path | Auth |
 | --- | --- | --- |
 | POST | `/api/payments` | Bearer JWT |
+| GET | `/api/payments` | Bearer JWT |
+| GET | `/api/payments/status/{status}` | Bearer JWT |
 | GET | `/api/payments/{paymentId}` | Bearer JWT |
 | GET | `/api/payments/user/{userId}` | Bearer JWT |
 | GET | `/api/payments/subscription/{subscriptionId}` | Bearer JWT |
 
 `paymentMode`: `SUCCESS` → 201; `FORCE_FAILURE` → 400 (row still saved as `FAILED`).
+
+`GET /api/payments/status/{status}` accepts `SUCCESS` or `FAILED` (case-insensitive). Other values return 400.
 
 JWT comes from User Service. `app.jwt.secret` must match User Service `jwt.secret`. Payment Service only validates.
 

@@ -30,6 +30,16 @@ public class PaymentController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.processPayment(request));
 	}
 
+	@GetMapping
+	public ResponseEntity<List<PaymentResponse>> getAllPayments() {
+		return ResponseEntity.ok(paymentService.getAllPayments());
+	}
+
+	@GetMapping("/status/{status}")
+	public ResponseEntity<List<PaymentResponse>> getPaymentsByStatus(@PathVariable String status) {
+		return ResponseEntity.ok(paymentService.getPaymentsByStatus(status));
+	}
+
 	@GetMapping("/{paymentId}")
 	public ResponseEntity<PaymentResponse> getPaymentById(@PathVariable Long paymentId) {
 		return ResponseEntity.ok(paymentService.getPaymentById(paymentId));

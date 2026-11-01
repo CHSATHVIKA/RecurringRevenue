@@ -5,8 +5,10 @@ import com.klef.sdp.client.SubscriptionClient;
 import com.klef.sdp.client.UserClient;
 import com.klef.sdp.dto.SubscriptionRequest;
 import com.klef.sdp.dto.UserRequest;
+import com.klef.sdp.repository.PaymentRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,6 +43,9 @@ class PaymentServiceApplicationTests {
 	@Autowired
 	private ObjectMapper objectMapper;
 
+	@Autowired
+	private PaymentRepository paymentRepository;
+
 	@Value("${app.jwt.secret}")
 	private String jwtSecret;
 
@@ -49,6 +54,11 @@ class PaymentServiceApplicationTests {
 
 	@MockitoBean
 	private UserClient userClient;
+
+	@BeforeEach
+	void cleanPayments() {
+		paymentRepository.deleteAll();
+	}
 
 	@Test
 	void contextLoads() {
@@ -198,6 +208,87 @@ class PaymentServiceApplicationTests {
 		String token = testToken("testuser");
 		mockMvc.perform(get("/api/payments/99999").header("Authorization", "Bearer " + token))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void listAllAndFilterByStatus() throws Exception {
+		stubExistingUser(5L);
+		stubExistingSubscription(10L, "ACTIVE");
+		stubExistingUser(8L);
+		stubExistingSubscription(20L, "ACTIVE");
+		when(subscriptionClient.cancelSubscription(eq(20L))).thenReturn("Subscription cancelled successfully");
+		String token = testToken("testuser");
+
+		mockMvc.perform(post("/api/payments")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "userId": 5,
+								  "subscriptionId": 10,
+								  "amount": 19.99,
+								  "currency": "USD",
+								  "paymentMode": "SUCCESS"
+								}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/payments")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "userId": 8,
+								  "subscriptionId": 20,
+								  "amount": 5.00,
+								  "currency": "INR",
+								  "paymentMode": "FORCE_FAILURE"
+								}
+								"""))
+				.andExpect(status().isBadRequest());
+
+		mockMvc.perform(get("/api/payments").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2));
+
+		mockMvc.perform(get("/api/payments/status/SUCCESS").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].status").value("SUCCESS"));
+
+		mockMvc.perform(get("/api/payments/status/failed").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].status").value("FAILED"));
+	}
+
+	@Test
+	void invalidStatusReturns400() throws Exception {
+		String token = testToken("testuser");
+		mockMvc.perform(get("/api/payments/status/PENDING").header("Authorization", "Bearer " + token))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value(
+						"Payment status must be SUCCESS or FAILED, got: PENDING"));
+	}
+
+	@Test
+	void validationFailureReturns400() throws Exception {
+		String token = testToken("testuser");
+		mockMvc.perform(post("/api/payments")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "userId": -1,
+								  "subscriptionId": 10,
+								  "amount": 0,
+								  "currency": "US",
+								  "paymentMode": "SUCCESS"
+								}
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Validation failed"))
+				.andExpect(jsonPath("$.fieldErrors").exists());
 	}
 
 	private void stubExistingUser(Long userId) {
