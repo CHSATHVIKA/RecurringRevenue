@@ -32,6 +32,6 @@ public class SwaggerConfig {
 								+ "Get a JWT from User Service, then click Authorize and paste the token. "
 								+ "Before saving, Payment verifies user and subscription exist. "
 								+ "FORCE_FAILURE also calls Subscription cancel API. "
-								+ "List all payments or filter by status SUCCESS/FAILED."));
+								+ "You can list all payments or get payments by SUCCESS or FAILED status."));
 	}
 }
