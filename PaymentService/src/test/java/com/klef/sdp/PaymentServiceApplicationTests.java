@@ -211,7 +211,7 @@ class PaymentServiceApplicationTests {
 	}
 
 	@Test
-	void listAllAndFilterByStatus() throws Exception {
+	void listAllAndGetPaymentsByStatus() throws Exception {
 		stubExistingUser(5L);
 		stubExistingSubscription(10L, "ACTIVE");
 		stubExistingUser(8L);
