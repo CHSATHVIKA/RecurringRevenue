@@ -34,4 +34,11 @@ public class Subscription {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private SubscriptionStatus status;
+
+    /**
+     * When true, recurring deductions are allowed (default).
+     * User can turn this off to stop upcoming automatic charges.
+     */
+    @Column(name = "auto_pay", nullable = false)
+    private boolean autoPay = true;
 }

@@ -23,4 +23,6 @@ public class SubscriptionResponse {
     private LocalDate endDate;
 
     private SubscriptionStatus status;
+
+    private boolean autoPay;
 }

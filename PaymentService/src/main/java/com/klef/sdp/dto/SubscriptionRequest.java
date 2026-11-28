@@ -13,4 +13,6 @@ public class SubscriptionRequest {
 	private Long userId;
 	private String planName;
 	private String status;
+	/** null or true = autopay allowed; false = block payment */
+	private Boolean autoPay;
 }

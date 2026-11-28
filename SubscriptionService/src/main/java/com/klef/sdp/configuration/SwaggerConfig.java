@@ -42,7 +42,10 @@ public class SwaggerConfig {
                         new Info()
                                 .title("Subscription Service API")
                                 .version("1.0")
-                                .description("REST API Documentation")
+                                .description("Subscription APIs for RecurringFlex. "
+                                        + "Includes autopay on/off and upcoming deduction notices "
+                                        + "(ACTIVE plans with autopay enabled whose end date is soon). "
+                                        + "Authorize with a JWT from User Service.")
                                 .contact(
                                         new Contact()
                                                 .name("KLUniversity")

@@ -4,6 +4,7 @@ import com.klef.sdp.client.UserClient;
 
 import com.klef.sdp.dto.SubscriptionRequest;
 import com.klef.sdp.dto.SubscriptionResponse;
+import com.klef.sdp.dto.UpcomingDeductionResponse;
 import com.klef.sdp.entity.Subscription;
 import com.klef.sdp.entity.SubscriptionStatus;
 import com.klef.sdp.exception.ResourceNotFoundException;
@@ -41,6 +42,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         subscription.setStartDate(request.getStartDate());
         subscription.setEndDate(request.getEndDate());
         subscription.setStatus(SubscriptionStatus.ACTIVE);
+        subscription.setAutoPay(true);
 
         Subscription saved =
                 subscriptionRepository.save(subscription);
@@ -164,6 +166,50 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return convertToResponse(renewed);
     }
 
+    @Override
+    public SubscriptionResponse setAutoPay(Long id, boolean enabled) {
+
+        Subscription subscription =
+                subscriptionRepository.findById(id)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Subscription not found with id: " + id));
+
+        subscription.setAutoPay(enabled);
+        Subscription saved = subscriptionRepository.save(subscription);
+        return convertToResponse(saved);
+    }
+
+    @Override
+    public List<UpcomingDeductionResponse> getUpcomingDeductions(Long userId, int days) {
+
+        int window = days < 1 ? 3 : days;
+        LocalDate today = LocalDate.now();
+        LocalDate until = today.plusDays(window);
+
+        return subscriptionRepository
+                .findByUserIdAndStatusAndAutoPayTrueAndEndDateBetween(
+                        userId,
+                        SubscriptionStatus.ACTIVE,
+                        today,
+                        until)
+                .stream()
+                .map(subscription -> new UpcomingDeductionResponse(
+                        subscription.getSubscriptionId(),
+                        subscription.getUserId(),
+                        subscription.getPlanName(),
+                        subscription.getEndDate(),
+                        subscription.getStatus(),
+                        subscription.isAutoPay(),
+                        "Upcoming automatic deduction on "
+                                + subscription.getEndDate()
+                                + " for plan "
+                                + subscription.getPlanName()
+                                + ". Turn off autopay to stop this charge."
+                ))
+                .toList();
+    }
+
     private SubscriptionResponse convertToResponse(
             Subscription subscription) {
 
@@ -173,7 +219,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 subscription.getPlanName(),
                 subscription.getStartDate(),
                 subscription.getEndDate(),
-                subscription.getStatus()
+                subscription.getStatus(),
+                subscription.isAutoPay()
         );
     }
 }

@@ -2,6 +2,7 @@ package com.klef.sdp.service;
 
 import com.klef.sdp.dto.SubscriptionRequest;
 import com.klef.sdp.dto.SubscriptionResponse;
+import com.klef.sdp.dto.UpcomingDeductionResponse;
 
 import java.util.List;
 
@@ -22,4 +23,8 @@ public interface SubscriptionService {
     void updateExpiredSubscriptions();
 
     SubscriptionResponse renewSubscription(Long id);
+
+    SubscriptionResponse setAutoPay(Long id, boolean enabled);
+
+    List<UpcomingDeductionResponse> getUpcomingDeductions(Long userId, int days);
 }

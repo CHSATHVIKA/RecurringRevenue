@@ -308,6 +308,7 @@ class PaymentServiceApplicationTests {
 		SubscriptionRequest view = new SubscriptionRequest();
 		view.setSubscriptionId(id);
 		view.setStatus(status);
+		view.setAutoPay(true);
 		return view;
 	}
 

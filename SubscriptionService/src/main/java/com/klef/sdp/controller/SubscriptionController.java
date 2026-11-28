@@ -2,6 +2,7 @@ package com.klef.sdp.controller;
 
 import com.klef.sdp.dto.SubscriptionRequest;
 import com.klef.sdp.dto.SubscriptionResponse;
+import com.klef.sdp.dto.UpcomingDeductionResponse;
 import com.klef.sdp.service.SubscriptionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -52,6 +53,19 @@ public class SubscriptionController {
                 subscriptionService.getSubscriptionsByUserId(userId));
     }
 
+    /**
+     * Advance notice of automatic deductions for ACTIVE subscriptions
+     * with autopay ON whose endDate (next charge day) is within {days}.
+     */
+    @GetMapping("/upcoming-deductions/{userId}")
+    public ResponseEntity<List<UpcomingDeductionResponse>> getUpcomingDeductions(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "3") int days) {
+
+        return ResponseEntity.ok(
+                subscriptionService.getUpcomingDeductions(userId, days));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<SubscriptionResponse> updateSubscription(
             @PathVariable Long id,
@@ -77,5 +91,21 @@ public class SubscriptionController {
 
         return ResponseEntity.ok(
                 subscriptionService.renewSubscription(id));
+    }
+
+    @PutMapping("/{id}/autopay/on")
+    public ResponseEntity<SubscriptionResponse> turnAutoPayOn(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                subscriptionService.setAutoPay(id, true));
+    }
+
+    @PutMapping("/{id}/autopay/off")
+    public ResponseEntity<SubscriptionResponse> turnAutoPayOff(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                subscriptionService.setAutoPay(id, false));
     }
 }

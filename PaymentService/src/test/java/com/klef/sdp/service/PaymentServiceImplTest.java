@@ -48,6 +48,7 @@ class PaymentServiceImplTest {
 
 		SubscriptionRequest subscription = new SubscriptionRequest();
 		subscription.setSubscriptionId(10L);
+		subscription.setAutoPay(true);
 		when(subscriptionClient.getSubscription(10L)).thenReturn(subscription);
 
 		when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> {
