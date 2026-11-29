@@ -41,3 +41,7 @@ Thumbs.db
 !*.tfvars.example
 .terraform.lock.hcl.bak
 crash.log
+
+# Local notes (not for GitHub)
+notes/
+HELP.md

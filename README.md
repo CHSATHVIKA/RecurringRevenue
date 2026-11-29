@@ -1,77 +1,100 @@
-# SDP – Recurring Revenue Engine (Spring Boot Microservices)
+# Recurring Revenue & Subscription Lifecycle Management Engine
 
-A subscription billing system: users register, buy a plan (BASIC / STANDARD / PREMIUM / ENTERPRISE),
-get charged every month, can renew or cancel, and the system auto-expires subscriptions that are not renewed.
+PS009 – SOA Programming and Microservices (24SDCS03A), Team PS09-S-51-04
 
-## Architecture
+A subscription billing system built with Spring Boot microservices. Users sign up, pick a plan,
+pay, and the subscription is renewed every month automatically until it is cancelled or expires.
+Admins can see revenue numbers like MRR, ARR and churn.
+
+## Services
+
+| Service | Port | What it does |
+|---|---|---|
+| EurekaServer | 8761 | Service registry |
+| APIGateway | 8000 | Single entry point, routes and load balances requests |
+| UserService | 8001 | Register, login (JWT), roles, user CRUD |
+| SubscriptionService | 8002 | Plans, renew, cancel, auto-renewal, history, revenue analytics |
+| PaymentService | 8003 | Payments and collected revenue |
+
+Each service has its own PostgreSQL database (`usersdp`, `subscriptionsdp`, `paymentsdp`).
+Services call each other with OpenFeign and have Resilience4j fallbacks.
+
+## Tech
+
+Java 25, Spring Boot 4, Spring Cloud (Eureka, Gateway, OpenFeign, Resilience4j), Spring Security + JWT,
+Spring Data JPA, PostgreSQL, JUnit + Mockito, Docker, Terraform (AWS), GitHub Actions.
+
+## Run with Docker
 
 ```
-            Client / Postman / Frontend (CORS enabled)
-                           |
-                 API Gateway  :8000   (lb:// routes, round-robin)
-                           |
-          +----------------+-----------------+
-          |                |                 |
-   User-Service :8001  Subscription :8002  Payment :8003
-     usersdp DB        subscriptionsdp DB  paymentsdp DB
-          |                |                 |
-          +---- all register with Eureka Server :8761 ----+
-
-  Feign calls (JWT forwarded):  Subscription -> User, Subscription -> Payment,
-                                Payment -> User + Subscription, User -> Subscription
-  Resilience4j fallbacks on User and Subscription Feign clients
+copy .env.example .env
+docker compose up -d --build
 ```
 
-| Service | Responsibility | Main APIs |
-|---|---|---|
-| EurekaServer | Service registry | dashboard on :8761 |
-| APIGateway | Single entry point, load balancing | `/user/**`, `/subscription/**`, `/api/payments/**` |
-| UserService | Register, login (JWT), roles, user CRUD | `/user/register`, `/user/login`, `/user/get/{id}`, `/user/all`, `/user/update/{id}`, `/user/delete/{id}` |
-| SubscriptionService | Plans, billing cycle, renew, cancel, **auto-renewal billing**, expiry scheduler, history, **revenue analytics** | `/subscription/add`, `/get/{id}`, `/all`, `/user/{id}`, `/update/{id}`, `/renew/{id}`, `/cancel/{id}`, `/delete/{id}`, `/history/{id}`, `/auto-renew/{id}`, `/billing/run`, `/upcoming-renewals`, `/analytics` |
-| PaymentService | Charge payments, payment records, revenue summary | `/api/payments/pay`, `/get/{id}`, `/user/{id}`, `/subscription/{id}`, `/all`, `/revenue`, `/delete/{id}` |
+Gateway: http://localhost:8000 · Eureka: http://localhost:8761
 
-## New in Version 3.0 – Auto-Renewal Billing + Revenue Analytics
+Give it about a minute after startup so all services register with Eureka.
+If ports 8000-8003 are already in use, set `GATEWAY_PORT`, `EUREKA_PORT`, etc. in `.env`.
 
-* **Auto-renewal**: subscriptions are charged again automatically on their renewal date by a scheduler.
-  It calls PaymentService through Feign with a short-lived system JWT (role ADMIN), extends the billing period,
-  counts renewals and records `AUTO_RENEWED` / `PAYMENT_FAILED` in the history. Users can switch it off.
-* **Revenue analytics** (`GET /subscription/analytics`, ADMIN/MANAGER): MRR, ARR, ARPU, churn rate,
-  plan breakdown, renewals due in the next 7 days, and real collected revenue fetched live from PaymentService.
-* **Docker Compose** for the whole stack, **Terraform** for AWS (EC2 + security group + Elastic IP),
-  **GitHub Actions CI** (tests, Docker build, Terraform validate). See [DEPLOYMENT.md](DEPLOYMENT.md).
-* **34 automated tests** (unit + integration) across User, Subscription and Payment services.
+Quick end-to-end check:
 
-## Tech stack
-Spring Boot, Spring Cloud (Eureka, Gateway, OpenFeign, LoadBalancer, Resilience4j),
-Spring Security + JWT (jjwt), Spring Data JPA + PostgreSQL, Bean Validation, springdoc Swagger, JUnit 5 + Mockito + MockMvc (H2 for tests),
-Docker / Docker Compose, Terraform (AWS), GitHub Actions.
+```
+.\scripts\smoke-test.ps1 -BaseUrl http://localhost:8000
+```
 
-## Security
-* Login returns a JWT with `sub` = email and `role` claim (ADMIN / MANAGER / USER), valid 24 h.
-* Every service validates the JWT with the shared secret and turns the role into `ROLE_<role>`.
-* `@EnableMethodSecurity` + `@PreAuthorize` on every endpoint (e.g. delete = ADMIN only, list-all = ADMIN/MANAGER).
-* 401 JSON when the token is missing/invalid, 403 JSON when the role is not allowed.
-* Stateless sessions, CSRF off (token based API), BCrypt passwords, CORS for `http://localhost:*`.
+## Run without Docker
 
-## Database
-* One database per service (database-per-service pattern).
-* Relationship: `Subscription` 1 —— * `SubscriptionHistory` (`@OneToMany` / `@ManyToOne`, cascade, orphanRemoval).
-* Derived queries (`findByEmail`, `findByUserId`, `findByStatus` …) and custom JPQL `@Query`
-  (`findDueForExpiry`, `sumAmountByStatus`).
-* `@Transactional` on all service classes, `readOnly = true` on reads.
+1. Create the databases `usersdp`, `subscriptionsdp`, `paymentsdp` in PostgreSQL.
+2. Start EurekaServer first, then UserService, SubscriptionService, PaymentService, and APIGateway last
+   (`mvnw spring-boot:run` in each folder, or run from the IDE).
 
-## Team & responsibilities
+## Main APIs (through the gateway)
 
-| Member | Branch | Responsibility |
-|---|---|---|
-| C. Sathvika (CHSATHVIKA) | `SubscriptionBranch`, `main` | Base structure, Eureka, SubscriptionService (Feign, scheduler, renew/cancel), cross-service JWT integration, merges, v2/v3 |
-| Gelli Keerthi | `UserBranch` | UserService CRUD, JWT authentication, security, API Gateway |
-| Kiranmai Appikatla | `PaymentBranch` | PaymentService (payments, validation, Feign to User/Subscription), merges into PaymentBranch |
+| | |
+|---|---|
+| `POST /user/register`, `POST /user/login` | Sign up / get JWT (public) |
+| `GET /user/get/{id}`, `GET /user/all`, `PUT /user/update/{id}`, `DELETE /user/delete/{id}` | Users |
+| `POST /subscription/add` | Create subscription, takes the first payment |
+| `PUT /subscription/renew/{id}`, `PUT /subscription/cancel/{id}` | Renew / cancel |
+| `PUT /subscription/auto-renew/{id}?enabled=false` | Turn auto-renewal on/off |
+| `GET /subscription/history/{id}` | Lifecycle events of a subscription |
+| `GET /subscription/analytics` | MRR, ARR, ARPU, churn, plan breakdown (admin/manager) |
+| `POST /subscription/billing/run` | Run the renewal job now (admin) |
+| `POST /api/payments/pay`, `GET /api/payments/user/{id}` | Payments |
+| `GET /api/payments/revenue` | Collected revenue (admin/manager) |
 
-Work was done on feature branches and merged into `main` through a pull request / merge commits.
+Send `Authorization: Bearer <token>` for everything except register and login.
+All requests are in `SDP.postman_collection.json`.
 
-## How to run
-* Quick start with Docker: `copy .env.example .env` then `docker compose up -d --build` → http://localhost:8000
-* Cloud: [DEPLOYMENT.md](DEPLOYMENT.md) (Terraform → AWS, deployment URL)
-* Every request, step by step: [TESTING_GUIDE.md](TESTING_GUIDE.md)
-Import `SDP.postman_collection.json` into Postman for ready-made requests.
+Roles: `ADMIN`, `MANAGER`, `USER` (default). Pass `"role": "ADMIN"` on register to create an admin.
+
+## Deploy to AWS
+
+`infra/terraform` creates an EC2 instance, a security group and an Elastic IP, then installs Docker
+and starts the stack from this repo.
+
+```
+cd infra/terraform
+terraform init
+terraform apply -var="key_name=<keypair>" -var="ssh_cidr=<your-ip>/32"
+```
+
+The gateway URL is printed as `gateway_url`. Run `terraform destroy` when done.
+
+## Tests
+
+```
+cd SubscriptionService
+mvnw test
+```
+
+UserService, SubscriptionService and PaymentService have unit and integration tests (H2 database).
+GitHub Actions runs all tests, builds the Docker images and validates Terraform on every push.
+
+## Team
+
+| Member | Work |
+|---|---|
+| C. Sathvika | Project setup, Eureka, SubscriptionService, auto-renewal and analytics, Docker, deployment |
+| Gelli Keerthi | UserService, JWT security, API Gateway |
+| Kiranmai Appikatla | PaymentService |
