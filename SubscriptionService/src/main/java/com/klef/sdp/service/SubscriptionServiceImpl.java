@@ -325,6 +325,36 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     // =====================================================================
+    // Upcoming deduction notices
+    // =====================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UpcomingDeductionResponse> getUpcomingDeductions(Long userId, int days) {
+
+        int window = days < 1 ? 3 : days;
+        LocalDate today = LocalDate.now();
+
+        return subscriptionRepository
+                .findByUserIdAndStatusAndAutoRenewTrueAndEndDateBetweenOrderByEndDateAsc(
+                        userId, SubscriptionStatus.ACTIVE, today, today.plusDays(window))
+                .stream()
+                .map(s -> new UpcomingDeductionResponse(
+                        s.getSubscriptionId(),
+                        s.getUserId(),
+                        s.getPlanName(),
+                        s.getEndDate(),
+                        monthlyAmount(s),
+                        currencyOf(s),
+                        s.getStatus(),
+                        s.isAutoRenewEnabled(),
+                        "Upcoming automatic deduction of " + monthlyAmount(s) + " " + currencyOf(s)
+                                + " on " + s.getEndDate() + " for plan " + s.getPlanName()
+                                + ". Turn off autopay to stop this charge."))
+                .toList();
+    }
+
+    // =====================================================================
     // Helpers
     // =====================================================================
 

@@ -59,6 +59,13 @@ public class PaymentController {
 		return ResponseEntity.ok(paymentService.getAllPayments());
 	}
 
+	// Payments filtered by SUCCESS / FAILED
+	@PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+	@GetMapping("/status/{status}")
+	public ResponseEntity<List<PaymentResponse>> getPaymentsByStatus(@PathVariable String status) {
+		return ResponseEntity.ok(paymentService.getPaymentsByStatus(status));
+	}
+
 	// Recurring revenue dashboard numbers
 	@PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
 	@GetMapping("/revenue")

@@ -111,6 +111,26 @@ public class PaymentServiceImpl implements PaymentService {
 				.toList();
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public List<PaymentResponse> getPaymentsByStatus(String status) {
+		return paymentRepository.findByStatus(normalizeStatus(status)).stream()
+				.map(payment -> toResponse(payment, null, null))
+				.toList();
+	}
+
+	private String normalizeStatus(String status) {
+		if (status == null || status.isBlank()) {
+			throw new IllegalArgumentException("Payment status is required");
+		}
+		String normalized = status.trim().toUpperCase();
+		if (!"SUCCESS".equals(normalized) && !"FAILED".equals(normalized)) {
+			throw new IllegalArgumentException(
+					"Payment status must be SUCCESS or FAILED, got: " + status);
+		}
+		return normalized;
+	}
+
 	// Recurring revenue summary built from the custom @Query methods
 	@Override
 	@Transactional(readOnly = true)

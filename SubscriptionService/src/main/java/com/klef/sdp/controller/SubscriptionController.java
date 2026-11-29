@@ -4,6 +4,7 @@ import com.klef.sdp.dto.RevenueAnalyticsResponse;
 import com.klef.sdp.dto.SubscriptionHistoryResponse;
 import com.klef.sdp.dto.SubscriptionRequest;
 import com.klef.sdp.dto.SubscriptionResponse;
+import com.klef.sdp.dto.UpcomingDeductionResponse;
 import com.klef.sdp.service.SubscriptionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -112,6 +113,29 @@ public class SubscriptionController {
 
         return ResponseEntity.ok(
                 subscriptionService.setAutoRenew(id, enabled));
+    }
+
+    // Autopay on/off (same flag as auto-renew)
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','USER')")
+    @PutMapping("/{id}/autopay/on")
+    public ResponseEntity<SubscriptionResponse> turnAutoPayOn(@PathVariable Long id) {
+        return ResponseEntity.ok(subscriptionService.setAutoRenew(id, true));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','USER')")
+    @PutMapping("/{id}/autopay/off")
+    public ResponseEntity<SubscriptionResponse> turnAutoPayOff(@PathVariable Long id) {
+        return ResponseEntity.ok(subscriptionService.setAutoRenew(id, false));
+    }
+
+    // Notification: deductions coming up for a user in the next {days} days (default 3)
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','USER')")
+    @GetMapping("/upcoming-deductions/{userId}")
+    public ResponseEntity<List<UpcomingDeductionResponse>> getUpcomingDeductions(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "3") int days) {
+
+        return ResponseEntity.ok(subscriptionService.getUpcomingDeductions(userId, days));
     }
 
     // Run the billing cycle now (same job the scheduler runs every minute)

@@ -19,6 +19,13 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
 	}
 
+	@ExceptionHandler(ResourceValidationException.class)
+	public ResponseEntity<Map<String, Object>> handleValidationPeer(ResourceValidationException ex) {
+		Map<String, Object> body = new HashMap<>();
+		body.put("message", ex.getMessage());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+	}
+
 	@ExceptionHandler(PaymentProcessingException.class)
 	public ResponseEntity<Map<String, Object>> handleForcedFailure(PaymentProcessingException ex) {
 		Map<String, Object> body = new HashMap<>();
@@ -36,6 +43,13 @@ public class GlobalExceptionHandler {
 		Map<String, Object> body = new HashMap<>();
 		body.put("message", "Validation failed");
 		body.put("fieldErrors", fieldErrors);
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+	}
+
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
+		Map<String, Object> body = new HashMap<>();
+		body.put("message", ex.getMessage());
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
 	}
 }

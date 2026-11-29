@@ -4,6 +4,7 @@ import com.klef.sdp.dto.RevenueAnalyticsResponse;
 import com.klef.sdp.dto.SubscriptionHistoryResponse;
 import com.klef.sdp.dto.SubscriptionRequest;
 import com.klef.sdp.dto.SubscriptionResponse;
+import com.klef.sdp.dto.UpcomingDeductionResponse;
 
 import java.util.List;
 
@@ -38,4 +39,7 @@ public interface SubscriptionService {
     List<SubscriptionResponse> getUpcomingRenewals(int days);
 
     RevenueAnalyticsResponse getRevenueAnalytics();
+
+    // Notices before the next automatic deduction (autopay = auto-renew)
+    List<UpcomingDeductionResponse> getUpcomingDeductions(Long userId, int days);
 }

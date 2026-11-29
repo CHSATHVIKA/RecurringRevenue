@@ -34,6 +34,10 @@ public interface SubscriptionRepository
             @Param("status") SubscriptionStatus status,
             @Param("today") LocalDate today);
 
+    // Notices: one user's auto-renew subscriptions that will be charged soon
+    List<Subscription> findByUserIdAndStatusAndAutoRenewTrueAndEndDateBetweenOrderByEndDateAsc(
+            Long userId, SubscriptionStatus status, LocalDate from, LocalDate to);
+
     // Analytics (v3): subscriptions renewing between two dates
     List<Subscription> findByStatusAndEndDateBetweenOrderByEndDateAsc(
             SubscriptionStatus status, LocalDate from, LocalDate to);

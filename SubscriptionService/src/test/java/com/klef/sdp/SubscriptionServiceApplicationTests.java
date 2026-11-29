@@ -143,6 +143,39 @@ class SubscriptionServiceApplicationTests {
     }
 
     @Test
+    void upcomingDeductionNoticeAndAutopayToggle() throws Exception {
+
+        String created = mockMvc.perform(post("/subscription/add")
+                        .header("Authorization", token("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "userId": 7, "planName": "STANDARD", "startDate": "%s", "endDate": "%s" }
+                                """.formatted(java.time.LocalDate.now().minusDays(28), java.time.LocalDate.now().plusDays(2))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        Integer id = JsonPath.read(created, "$.subscriptionId");
+
+        // charge in 2 days -> notice shown
+        mockMvc.perform(get("/subscription/upcoming-deductions/7").header("Authorization", token("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].subscriptionId").value(id))
+                .andExpect(jsonPath("$[0].amount").value(19.99))
+                .andExpect(jsonPath("$[0].message").exists());
+
+        // autopay off -> no notice
+        mockMvc.perform(put("/subscription/" + id + "/autopay/off").header("Authorization", token("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.autoRenew").value(false));
+        mockMvc.perform(get("/subscription/upcoming-deductions/7").header("Authorization", token("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(put("/subscription/" + id + "/autopay/on").header("Authorization", token("USER")))
+                .andExpect(jsonPath("$.autoRenew").value(true));
+    }
+
+    @Test
     void validationErrorsReturn400() throws Exception {
 
         mockMvc.perform(post("/subscription/add")

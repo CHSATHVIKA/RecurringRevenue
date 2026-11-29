@@ -18,6 +18,8 @@ public interface PaymentService {
 
 	List<PaymentResponse> getAllPayments();
 
+	List<PaymentResponse> getPaymentsByStatus(String status);
+
 	Map<String, Object> getRevenueSummary();
 
 	void deletePayment(Long paymentId);
