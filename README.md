@@ -6,6 +6,16 @@ A subscription billing system built with Spring Boot microservices. Users sign u
 pay, and the subscription is renewed every month automatically until it is cancelled or expires.
 Admins can see revenue numbers like MRR, ARR and churn.
 
+## Live deployment (AWS EC2 + Docker)
+
+| | |
+|---|---|
+| API Gateway | http://16.179.209.144:8000/user/port |
+| Eureka dashboard | http://16.179.209.144:8761 |
+| Swagger – User | http://16.179.209.144:8001/swagger-ui/index.html |
+| Swagger – Subscription | http://16.179.209.144:8002/swagger-ui/index.html |
+| Swagger – Payment | http://16.179.209.144:8003/swagger-ui/index.html |
+
 ## Services
 
 | Service | Port | What it does |
