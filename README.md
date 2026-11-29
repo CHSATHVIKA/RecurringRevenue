@@ -22,7 +22,7 @@ Services call each other with OpenFeign and have Resilience4j fallbacks.
 ## Tech
 
 Java 25, Spring Boot 4, Spring Cloud (Eureka, Gateway, OpenFeign, Resilience4j), Spring Security + JWT,
-Spring Data JPA, PostgreSQL, JUnit + Mockito, Docker, Terraform (AWS), GitHub Actions.
+Spring Data JPA, PostgreSQL, JUnit + Mockito, Docker, Terraform (AWS).
 
 ## Run with Docker
 
@@ -81,8 +81,6 @@ mvnw test
 ```
 
 UserService, SubscriptionService and PaymentService have unit and integration tests (H2 database).
-GitHub Actions runs all tests, builds the Docker images and validates Terraform on every push.
-
 ## Team
 
 | Member | Work |
