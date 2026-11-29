@@ -28,6 +28,12 @@ public class JwtUtil {
 		return parseClaims(token).getSubject();
 	}
 
+	// Role claim from the token, USER if the token has none
+	public String extractRole(String token) {
+		Object role = parseClaims(token).get("role");
+		return role == null ? "USER" : role.toString();
+	}
+
 	public boolean isTokenValid(String token) {
 		try {
 			Claims claims = parseClaims(token);

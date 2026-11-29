@@ -30,6 +30,11 @@ public class JwtUtil {
     }
 
     public String generateToken(String email) {
+        return generateToken(email, "USER");
+    }
+
+    // Token carries the email (subject) and the role claim used for authorization
+    public String generateToken(String email, String role) {
 
         Date now = new Date();
 
@@ -39,6 +44,7 @@ public class JwtUtil {
 
         return Jwts.builder()
                 .setSubject(email)
+                .claim("role", role)
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
                 .signWith(secretKey, SignatureAlgorithm.HS256)
@@ -48,6 +54,14 @@ public class JwtUtil {
     public String extractEmail(String token) {
 
         return getClaims(token).getSubject();
+    }
+
+    // Role claim from the token, USER if the token has none (old tokens)
+    public String extractRole(String token) {
+
+        Object role = getClaims(token).get("role");
+
+        return role == null ? "USER" : role.toString();
     }
 
     public boolean validateToken(String token) {

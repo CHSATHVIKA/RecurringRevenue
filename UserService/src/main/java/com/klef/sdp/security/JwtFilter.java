@@ -43,12 +43,14 @@ public class JwtFilter extends OncePerRequestFilter {
                 try {
                     if (jwtUtil.validateToken(token)) {
                         String email = jwtUtil.extractEmail(token);
+                        String role = jwtUtil.extractRole(token);
 
+                        // Role from the JWT becomes the Spring Security authority (ROLE_ADMIN / ROLE_MANAGER / ROLE_USER)
                         UsernamePasswordAuthenticationToken authentication =
                                 new UsernamePasswordAuthenticationToken(
                                         email,
                                         null,
-                                        java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER"))
+                                        java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role))
                                 );
 
                         authentication.setDetails(

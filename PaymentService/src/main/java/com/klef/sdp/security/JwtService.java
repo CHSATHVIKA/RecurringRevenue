@@ -19,6 +19,10 @@ public class JwtService {
 		return jwtUtil.extractUsername(token);
 	}
 
+	public String extractRole(String token) {
+		return jwtUtil.extractRole(token);
+	}
+
 	public boolean isTokenValid(String token) {
 		return jwtUtil.isTokenValid(token);
 	}

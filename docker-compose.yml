@@ -1,0 +1,108 @@
+# Recurring Revenue Engine - full stack
+#   docker compose up -d --build
+#   Gateway: http://localhost:8000   Eureka: http://localhost:8761
+#
+# Settings come from .env (copy .env.example). Spring Boot maps env vars to properties:
+#   SPRING_DATASOURCE_URL -> spring.datasource.url, JWT_SECRET -> jwt.secret, ...
+
+x-service-env: &service-env
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+  EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+  SPRING_DATASOURCE_USERNAME: postgres
+  SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
+  SPRING_JPA_SHOW_SQL: "false"
+  JAVA_OPTS: -Xms128m -Xmx384m
+
+services:
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: sdp-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  eureka-server:
+    build: ./EurekaServer
+    container_name: sdp-eureka
+    ports:
+      - "8761:8761"
+    environment:
+      JAVA_OPTS: -Xms64m -Xmx256m
+    restart: unless-stopped
+
+  user-service:
+    build: ./UserService
+    container_name: sdp-user-service
+    ports:
+      - "8001:8001"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usersdp
+      JWT_SECRET: ${JWT_SECRET:-mysecretkeymysecretkeymysecretkeymysecretkey123}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  subscription-service:
+    build: ./SubscriptionService
+    container_name: sdp-subscription-service
+    ports:
+      - "8002:8002"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/subscriptionsdp
+      JWT_SECRET: ${JWT_SECRET:-mysecretkeymysecretkeymysecretkeymysecretkey123}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  payment-service:
+    build: ./PaymentService
+    container_name: sdp-payment-service
+    ports:
+      - "8003:8003"
+    environment:
+      <<: *service-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/paymentsdp
+      APP_JWT_SECRET: ${JWT_SECRET:-mysecretkeymysecretkeymysecretkeymysecretkey123}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    restart: unless-stopped
+
+  api-gateway:
+    build: ./APIGateway
+    container_name: sdp-api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      JAVA_OPTS: -Xms64m -Xmx256m
+    depends_on:
+      - eureka-server
+      - user-service
+      - subscription-service
+      - payment-service
+    restart: unless-stopped
+
+volumes:
+  pgdata:

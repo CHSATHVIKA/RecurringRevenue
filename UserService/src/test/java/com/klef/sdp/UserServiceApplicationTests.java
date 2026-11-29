@@ -121,6 +121,60 @@ class UserServiceApplicationTests {
 				.andExpect(status().isUnauthorized());
 	}
 
+	// Role-based authorization: USER -> 403 on /user/all, ADMIN -> 200
+	@Test
+	void roleBasedAccessToAllUsers() throws Exception {
+
+		mockMvc.perform(post("/user/register")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Admin", "email": "admin@gmail.com", "password": "admin123",
+								  "contact": "9000000001", "role": "ADMIN" }
+								"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.role").value("ADMIN"));
+
+		mockMvc.perform(post("/user/register")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "Normal", "email": "normal@gmail.com", "password": "normal123",
+								  "contact": "9000000002" }
+								"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.role").value("USER"));
+
+		String adminToken = JsonPath.read(mockMvc.perform(post("/user/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{ \"email\": \"admin@gmail.com\", \"password\": \"admin123\" }"))
+				.andReturn().getResponse().getContentAsString(), "$.token");
+
+		String userToken = JsonPath.read(mockMvc.perform(post("/user/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{ \"email\": \"normal@gmail.com\", \"password\": \"normal123\" }"))
+				.andReturn().getResponse().getContentAsString(), "$.token");
+
+		mockMvc.perform(get("/user/all").header("Authorization", "Bearer " + userToken))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(get("/user/all").header("Authorization", "Bearer " + adminToken))
+				.andExpect(status().isOk());
+	}
+
+	// Validation: bad email / short password / bad contact -> 400
+	@Test
+	void invalidRegisterIsRejected() throws Exception {
+
+		mockMvc.perform(post("/user/register")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "name": "X", "email": "not-an-email", "password": "1", "contact": "123" }
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.email").exists())
+				.andExpect(jsonPath("$.password").exists())
+				.andExpect(jsonPath("$.contact").exists());
+	}
+
 	@Test
 	void invalidTokenIsRejected() throws Exception {
 

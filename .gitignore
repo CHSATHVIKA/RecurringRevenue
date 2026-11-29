@@ -32,3 +32,12 @@ Thumbs.db
 # Environment / secrets
 .env
 *.env
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl.bak
+crash.log

@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -55,6 +56,7 @@ public class UserController {
         return ResponseEntity.ok(new LoginResponse(token));
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','USER')")
     @GetMapping("/get/{id}")
     public ResponseEntity<UserResponse> getUser(
             @PathVariable Long id) {
@@ -63,6 +65,7 @@ public class UserController {
     }
 
     // UserService -> SubscriptionService communication
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','USER')")
     @GetMapping("/subscriptions/{id}")
     public ResponseEntity<List<SubscriptionResponse>> getUserSubscriptions(
             @PathVariable Long id) {
@@ -70,12 +73,15 @@ public class UserController {
         return ResponseEntity.ok(userService.getUserSubscriptions(id));
     }
 
+    // Only ADMIN / MANAGER can list every user
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
     @GetMapping("/all")
     public ResponseEntity<List<UserResponse>> getAllUsers() {
 
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','USER')")
     @PutMapping("/update/{id}")
     public ResponseEntity<UserResponse> updateUser(
             @PathVariable Long id,
@@ -86,6 +92,8 @@ public class UserController {
         );
     }
 
+    // Only ADMIN can delete users
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<String> deleteUser(
             @PathVariable Long id) {

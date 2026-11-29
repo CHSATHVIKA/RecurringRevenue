@@ -42,11 +42,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 					if (jwtService.isTokenValid(token)
 							&& SecurityContextHolder.getContext().getAuthentication() == null) {
 						String username = jwtService.extractUsername(token);
+						String role = jwtService.extractRole(token);
+						// Role from the JWT (issued by UserService) becomes the authority
 						UsernamePasswordAuthenticationToken authentication =
 								new UsernamePasswordAuthenticationToken(
 										username,
 										null,
-										List.of(new SimpleGrantedAuthority("ROLE_USER")));
+										List.of(new SimpleGrantedAuthority("ROLE_" + role)));
 						SecurityContextHolder.getContext().setAuthentication(authentication);
 					}
 				} catch (JwtException | IllegalArgumentException ignored) {

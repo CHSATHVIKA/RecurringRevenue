@@ -12,12 +12,18 @@ import com.klef.sdp.exception.PaymentNotFoundException;
 import com.klef.sdp.exception.PaymentProcessingException;
 import com.klef.sdp.repository.PaymentRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional
 public class PaymentServiceImpl implements PaymentService {
 
 	static final String SUBSCRIPTION_SKIPPED =
@@ -38,7 +44,9 @@ public class PaymentServiceImpl implements PaymentService {
 		this.userClient = userClient;
 	}
 
+	// noRollbackFor: a forced failure must still keep the FAILED payment row
 	@Override
+	@Transactional(noRollbackFor = PaymentProcessingException.class)
 	public PaymentResponse processPayment(PaymentRequest request) {
 		boolean forcedFailure = request.getPaymentMode() == PaymentMode.FORCE_FAILURE;
 
@@ -72,6 +80,7 @@ public class PaymentServiceImpl implements PaymentService {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
 	public PaymentResponse getPaymentById(Long paymentId) {
 		Payment payment = paymentRepository.findById(paymentId)
 				.orElseThrow(() -> new PaymentNotFoundException("Payment not found with id: " + paymentId));
@@ -79,6 +88,7 @@ public class PaymentServiceImpl implements PaymentService {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
 	public List<PaymentResponse> getPaymentsByUserId(Long userId) {
 		return paymentRepository.findByUserId(userId).stream()
 				.map(payment -> toResponse(payment, null, null))
@@ -86,10 +96,41 @@ public class PaymentServiceImpl implements PaymentService {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
 	public List<PaymentResponse> getPaymentsBySubscriptionId(Long subscriptionId) {
 		return paymentRepository.findBySubscriptionId(subscriptionId).stream()
 				.map(payment -> toResponse(payment, null, null))
 				.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<PaymentResponse> getAllPayments() {
+		return paymentRepository.findAll().stream()
+				.map(payment -> toResponse(payment, null, null))
+				.toList();
+	}
+
+	// Recurring revenue summary built from the custom @Query methods
+	@Override
+	@Transactional(readOnly = true)
+	public Map<String, Object> getRevenueSummary() {
+		BigDecimal collected = paymentRepository.sumAmountByStatus("SUCCESS");
+		BigDecimal failed = paymentRepository.sumAmountByStatus("FAILED");
+
+		Map<String, Object> summary = new LinkedHashMap<>();
+		summary.put("totalCollected", collected);
+		summary.put("successfulPayments", paymentRepository.countByStatus("SUCCESS"));
+		summary.put("failedAmount", failed);
+		summary.put("failedPayments", paymentRepository.countByStatus("FAILED"));
+		return summary;
+	}
+
+	@Override
+	public void deletePayment(Long paymentId) {
+		Payment payment = paymentRepository.findById(paymentId)
+				.orElseThrow(() -> new PaymentNotFoundException("Payment not found with id: " + paymentId));
+		paymentRepository.delete(payment);
 	}
 
 	private String lookupSubscription(Long subscriptionId) {

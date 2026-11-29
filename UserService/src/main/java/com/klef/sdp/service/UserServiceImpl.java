@@ -11,10 +11,13 @@ import com.klef.sdp.repository.UserRepository;
 import com.klef.sdp.security.JwtUtil;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.klef.sdp.entity.Role;
 
 import java.util.List;
 
 @Service
+@Transactional
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
@@ -50,6 +53,7 @@ public class UserServiceImpl implements UserService {
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setContact(request.getContact());
+        user.setRole(parseRole(request.getRole()));
 
         User savedUser = userRepository.save(user);
 
@@ -67,10 +71,12 @@ public class UserServiceImpl implements UserService {
             throw new UnauthorizedException("Invalid email or password");
         }
 
-        return jwtUtil.generateToken(user.getEmail());
+        // Role goes into the token so every service can authorize by role
+        return jwtUtil.generateToken(user.getEmail(), roleOf(user).name());
     }
 
     @Override
+    @Transactional(readOnly = true)
     public UserResponse getUserById(Long id) {
 
         User user = userRepository.findById(id)
@@ -81,6 +87,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
 
         return userRepository.findAll()
@@ -99,6 +106,10 @@ public class UserServiceImpl implements UserService {
         user.setName(request.getName());
         user.setEmail(request.getEmail());
         user.setContact(request.getContact());
+
+        if (request.getRole() != null && !request.getRole().isBlank()) {
+            user.setRole(parseRole(request.getRole()));
+        }
 
         if (request.getPassword() != null &&
                 !request.getPassword().isBlank()) {
@@ -139,7 +150,26 @@ public class UserServiceImpl implements UserService {
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
-                user.getContact()
+                user.getContact(),
+                roleOf(user).name()
         );
+    }
+
+    private Role parseRole(String role) {
+
+        if (role == null || role.isBlank()) {
+            return Role.USER;
+        }
+
+        try {
+            return Role.valueOf(role.trim().toUpperCase());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Role must be one of ADMIN, MANAGER, USER");
+        }
+    }
+
+    // Users created before roles were added have no role -> treat as USER
+    private Role roleOf(User user) {
+        return user.getRole() == null ? Role.USER : user.getRole();
     }
 }

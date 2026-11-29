@@ -23,6 +23,7 @@ import java.util.Date;
 
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -152,6 +153,70 @@ class PaymentServiceApplicationTests {
 		String token = testToken("testuser");
 		mockMvc.perform(get("/api/payments/get/99999").header("Authorization", "Bearer " + token))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void revenueAndAdminEndpointsUseRoles() throws Exception {
+		when(subscriptionClient.getSubscription(anyLong())).thenThrow(new RuntimeException("down"));
+		when(userClient.getUser(anyLong())).thenThrow(new RuntimeException("down"));
+		String admin = roleToken("ADMIN");
+		String user = testToken("testuser");
+
+		String created = mockMvc.perform(post("/api/payments/pay")
+						.header("Authorization", "Bearer " + user)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "userId": 30, "subscriptionId": 40, "amount": 99.99, "currency": "USD", "paymentMode": "SUCCESS" }
+								"""))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		Number paymentId = objectMapper.readTree(created).get("paymentId").numberValue();
+
+		// USER cannot see revenue / all payments / delete
+		mockMvc.perform(get("/api/payments/revenue").header("Authorization", "Bearer " + user))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/payments/all").header("Authorization", "Bearer " + user))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(delete("/api/payments/delete/" + paymentId).header("Authorization", "Bearer " + user))
+				.andExpect(status().isForbidden());
+
+		// ADMIN can
+		mockMvc.perform(get("/api/payments/revenue").header("Authorization", "Bearer " + admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalCollected").isNumber())
+				.andExpect(jsonPath("$.successfulPayments").isNumber());
+		mockMvc.perform(get("/api/payments/all").header("Authorization", "Bearer " + admin))
+				.andExpect(status().isOk());
+		mockMvc.perform(delete("/api/payments/delete/" + paymentId).header("Authorization", "Bearer " + admin))
+				.andExpect(status().isOk());
+		mockMvc.perform(get("/api/payments/get/" + paymentId).header("Authorization", "Bearer " + admin))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void invalidPaymentReturnsFieldErrors() throws Exception {
+		mockMvc.perform(post("/api/payments/pay")
+						.header("Authorization", "Bearer " + testToken("testuser"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "userId": -1, "amount": 0, "currency": "RUPEES" }
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors.userId").exists())
+				.andExpect(jsonPath("$.fieldErrors.subscriptionId").exists())
+				.andExpect(jsonPath("$.fieldErrors.currency").exists());
+	}
+
+	private String roleToken(String role) {
+		SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+		Date now = new Date();
+		return Jwts.builder()
+				.subject(role.toLowerCase() + "@gmail.com")
+				.claim("role", role)
+				.issuedAt(now)
+				.expiration(new Date(now.getTime() + 3_600_000))
+				.signWith(key)
+				.compact();
 	}
 
 	private String testToken(String username) {

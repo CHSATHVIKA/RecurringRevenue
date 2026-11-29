@@ -27,4 +27,14 @@ public class User {
 
     @Column(unique = true, nullable = false)
     private String contact;
+
+    // Nullable column so existing rows are not broken by ddl-auto=update;
+    // a missing role is treated as USER in the service layer.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Role role;
+
+    public User(Long id, String name, String email, String password, String contact) {
+        this(id, name, email, password, contact, Role.USER);
+    }
 }
