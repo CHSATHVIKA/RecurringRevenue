@@ -2,7 +2,7 @@
 #   docker compose up -d --build
 #   Gateway: http://localhost:8000   Eureka: http://localhost:8761
 #
-# Settings come from .env (copy .env.example). Host ports can be changed with GATEWAY_PORT, EUREKA_PORT, ...
+# Optional .env file: DB_PASSWORD, JWT_SECRET. Host ports can be changed with GATEWAY_PORT, EUREKA_PORT, ...
 # (useful when the services are already running from the IDE on 8000-8003). Spring Boot maps env vars to properties:
 #   SPRING_DATASOURCE_URL -> spring.datasource.url, JWT_SECRET -> jwt.secret, ...
 
@@ -24,7 +24,9 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    configs:
+      - source: create-databases
+        target: /docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -107,3 +109,11 @@ services:
 
 volumes:
   pgdata:
+
+# One database per service, created on the first start of PostgreSQL
+configs:
+  create-databases:
+    content: |
+      CREATE DATABASE usersdp;
+      CREATE DATABASE subscriptionsdp;
+      CREATE DATABASE paymentsdp;

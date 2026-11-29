@@ -27,20 +27,13 @@ Spring Data JPA, PostgreSQL, JUnit + Mockito, Docker, Terraform (AWS), GitHub Ac
 ## Run with Docker
 
 ```
-copy .env.example .env
 docker compose up -d --build
 ```
 
 Gateway: http://localhost:8000 · Eureka: http://localhost:8761
 
 Give it about a minute after startup so all services register with Eureka.
-If ports 8000-8003 are already in use, set `GATEWAY_PORT`, `EUREKA_PORT`, etc. in `.env`.
-
-Quick end-to-end check:
-
-```
-.\scripts\smoke-test.ps1 -BaseUrl http://localhost:8000
-```
+Optional `.env` values: `DB_PASSWORD`, `JWT_SECRET`, and `GATEWAY_PORT` / `EUREKA_PORT` if 8000 or 8761 are busy.
 
 ## Run without Docker
 
@@ -64,17 +57,16 @@ Quick end-to-end check:
 | `GET /api/payments/revenue` | Collected revenue (admin/manager) |
 
 Send `Authorization: Bearer <token>` for everything except register and login.
-All requests are in `SDP.postman_collection.json`.
 
 Roles: `ADMIN`, `MANAGER`, `USER` (default). Pass `"role": "ADMIN"` on register to create an admin.
 
 ## Deploy to AWS
 
-`infra/terraform` creates an EC2 instance, a security group and an Elastic IP, then installs Docker
+`terraform/` creates an EC2 instance, a security group and an Elastic IP, then installs Docker
 and starts the stack from this repo.
 
 ```
-cd infra/terraform
+cd terraform
 terraform init
 terraform apply -var="key_name=<keypair>" -var="ssh_cidr=<your-ip>/32"
 ```
